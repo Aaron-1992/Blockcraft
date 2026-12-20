@@ -238,7 +238,7 @@ public final class WorldSettings {
    /** Selected Console Edition Arena Map (0 = Cove, 1 = Crucible, 2 = Cavern, 3 = Temple). */
    public int mapId = MAP_COVE;
 
-   /** 1 = V6.18 terrain, 2 = V6.19 bigger caves / mountains, 3 = V6.21 layered caves + underground structures. Old saves keep their own version. */
+   /** 1 = V6.18 terrain, 2 = V6.19 bigger caves / mountains, 3 = V6.21 layered caves + underground structures, 4 = V6.40 landform variety. Old saves keep their own version. */
    public int terrainVer = 1;
    /** Update 6.19: only used when terrainVer >= 2. */
    public float caveScale = 1.0F, caveDensity = 1.0F, mountainScale = 1.0F, ravineScale = 1.0F;
@@ -268,10 +268,9 @@ public final class WorldSettings {
    public float treeScale = 1.0F;
    /** Update 6.23: allow the rare Giant size tier in new worlds. */
    public boolean giantTrees = true;
-   /** V6.38 seasonal cycle and local wind controls. */
+   /** V6.38 seasonal cycle settings. */
    public boolean seasons = true;
    public int seasonDays = Seasons.DEFAULT_DAYS;
-   public int windLevel = 1;
 
    public static WorldSettings classic() {
       WorldSettings s = new WorldSettings();
@@ -307,7 +306,6 @@ public final class WorldSettings {
       s.giantTrees = this.giantTrees;
       s.seasons = this.seasons;
       s.seasonDays = this.seasonDays;
-      s.windLevel = this.windLevel;
       return s;
    }
 
@@ -362,7 +360,6 @@ public final class WorldSettings {
       p.setProperty("gianttrees", Boolean.toString(this.giantTrees));
       p.setProperty("seasons", Boolean.toString(this.seasons));
       p.setProperty("seasondays", Integer.toString(Seasons.clampDays(this.seasonDays)));
-      p.setProperty("windlevel", Integer.toString(Options.clamp(this.windLevel, 0, 2)));
    }
 
    private static float f(Properties p, String key, float def, float lo, float hi) {
@@ -395,7 +392,7 @@ public final class WorldSettings {
       s.structures = Boolean.parseBoolean(p.getProperty("structures", "true"));
       s.bonusChest = Boolean.parseBoolean(p.getProperty("bonus", "false"));
       try {
-         s.terrainVer = Math.max(1, Math.min(3, Integer.parseInt(p.getProperty("terrainver", "1").trim())));
+         s.terrainVer = Math.max(1, Math.min(4, Integer.parseInt(p.getProperty("terrainver", "1").trim())));
          s.caveScale = f(p, "cavescale", 1.0F, 0.6F, 3.0F);
          s.caveDensity = f(p, "cavedensity", 1.0F, 0.4F, 2.5F);
          s.mountainScale = f(p, "mountainscale", 1.0F, 0.5F, 2.5F);
@@ -426,7 +423,6 @@ public final class WorldSettings {
 
       s.seasons = Boolean.parseBoolean(p.getProperty("seasons", "true"));
       try { s.seasonDays = Seasons.clampDays(Integer.parseInt(p.getProperty("seasondays", "8").trim())); } catch (NumberFormatException ignored) { s.seasonDays = Seasons.DEFAULT_DAYS; }
-      try { s.windLevel = Options.clamp(Integer.parseInt(p.getProperty("windlevel", "1").trim()), 0, 2); } catch (NumberFormatException ignored) { s.windLevel = 1; }
       return s;
    }
 

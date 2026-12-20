@@ -8,6 +8,23 @@ import java.util.HashSet;
 /** CPU regressions for the HD atlas and shared first/third-person weapon math. */
 final class TestsVisualRefresh {
    static void run() {
+      test("utility blocks: fresh 16px art is installed and shared by both runtime atlas paths", () -> {
+         ResourcePacks.select(ResourcePacks.ID_DEFAULT, null);
+         Tex.initPixels();
+         for (int id : new int[]{37, 38, 39, 40, 41, 42, 220}) {
+            int[] art = TexFresh16.tile(id);
+            check(art != null && art.length == 256, "fresh 16px utility tile " + id);
+            int[] atlas = new int[256];
+            for (int y = 0; y < 16; y++) System.arraycopy(Tex.atlasPixels, (Tex.ty(id) + y) * Tex.PX + Tex.tx(id), atlas, y * 16, 16);
+            check(Arrays.equals(art, atlas), "fresh art reaches the CPU atlas " + id);
+            check(Arrays.equals(TexFresh16.frame32(id, 0), TexPixel32.tile(id, TexOverhaulV57.readTile(id), false)),
+               "fresh art reaches the native atlas path " + id);
+            check(!Arrays.equals(TexRemaining32.previous(id), TexPixel32.tile(id, TexOverhaulV57.readTile(id), false)),
+               "utility tile is a deliberate refresh " + id);
+         }
+         check(!Arrays.equals(TexFresh16.frame16(40, 0), TexFresh16.frame16(40, 7)), "lit furnace flame animates");
+         check(Arrays.equals(TexFresh16.frame16(40, 0), TexFresh16.frame16(40, 16)), "lit furnace animation loops");
+      });
       test("pixel materials: all atlas cells, alpha masks, deterministic detail and mip chains", () -> {
          String old = ResourcePacks.activeId();
          try {
@@ -74,6 +91,12 @@ final class TestsVisualRefresh {
             if(!populated) continue;
             int[] art=t==Items.tile[Items.BOW]?BowSprite.pixels(0,false):TexPixel32.tile(t,src,TexRemaining32.animated(t));
             String golden=approved.getProperty(Integer.toString(t));
+            if (TexFresh16.handles(t)) {
+               check(Arrays.equals(art, TexFresh16.frame32(t, 0)), "fresh utility dispatch " + t);
+               check(!Arrays.equals(art, TexRemaining32.previous(t)), "fresh utility differs from prior release " + t);
+               redrawnCount++;
+               continue;
+            }
             if(golden!=null) {
                check(Arrays.hashCode(art)==Integer.parseInt(golden), "approved pixels unchanged " + t);
                protectedCount++;
@@ -110,7 +133,7 @@ final class TestsVisualRefresh {
          for(int t=0;t<1024;t++) {
             boolean populated=false;
             for(int c:TexOverhaulV57.readTile(t))if((c>>>24)!=0)populated=true;
-            if(!populated||!TexRemaining32.handles(t)||Aquatic.tile(t)||KineticArt.tile(t))continue;
+            if(!populated||!TexRemaining32.handles(t)||Aquatic.tile(t)||KineticArt.tile(t)||TexFresh16.handles(t))continue;
             int[] art=TexRemaining32.paint(t), old=TexRemaining32.previous(t);
             check(!Arrays.equals(art,old),"not the rejected 6.4 artwork "+t);
             check(Arrays.equals(art,TexRemaining32.paint(t)),"deterministic full redraw "+t);
@@ -124,7 +147,7 @@ final class TestsVisualRefresh {
                if(alphaChanges>0)newSilhouettes++;
             }
          }
-         check(changed==522,"500 earlier redrawn cells, the explicitly reopened bow and 21 new utility components");
+         check(changed==515,"500 earlier redrawn cells, the explicitly reopened bow and 21 new utility components; seven utility tiles have their own fresh 16px painter");
          check(newSilhouettes==items,"every rejected item receives a new silhouette");
          for(int t:new int[]{23,24,235,263})for(float phase:new float[]{0,1,7,15.5F}) {
             int[] frame=TexRemaining32.frame(t,phase);

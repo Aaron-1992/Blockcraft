@@ -53,8 +53,6 @@ final class WeatherFx {
    float sunVis = 1.0F;
    /** 0..1: how grey/dark the sky is overall */
    float overcast;
-   /** Local wind used for dry-air streaks; rain/snow curtains use the same snapshot vector. */
-   float windX, windZ;
    /** the slab the cloud shader marches: thin in fair weather (like before 3.8), tall only while a thunderhead is within reach */
    /** V6.37: cloud/rain heights are lifted with the world's sea level. */
    float lift = 0.0F;
@@ -69,7 +67,6 @@ final class WeatherFx {
    final float[] tmp = new float[4];
    /** Update 6.21: live copies of the weather-beauty options, read on the render thread. */
    int quality = 2;
-   float windAmt = 1.0F;
    float reach = 1.0F;
    boolean mist = true;
    boolean boltGlow = true;
@@ -117,7 +114,6 @@ final class WeatherFx {
       this.lift = (float)Gen.depth();
       if (g.opt != null) {
          this.quality = Options.clamp(g.opt.weatherQuality, 0, 2);
-         this.windAmt = Options.clampf(g.opt.weatherWind, 0.2F, 2.0F);
          this.reach = Options.clampf(g.opt.weatherReach, 0.5F, 1.5F);
          this.mist = g.opt.weatherMist;
          this.boltGlow = g.opt.weatherBoltGlow;
@@ -138,8 +134,6 @@ final class WeatherFx {
       double x = g.player.x;
       double z = g.player.z;
       this.snap.at(x, z, this.tmp);
-      this.windX = this.snap.windX;
-      this.windZ = this.snap.windZ;
       this.cover = this.tmp[0];
       this.rain = this.tmp[1];
       this.storm = this.tmp[2];
@@ -457,7 +451,6 @@ final class WeatherFx {
    /** Update 6.21: the settings snapshot handed to the (static, worker-thread) curtain builder. */
    static final class Fx {
       int quality = 2;
-      float wind = 1.0F;
       float reach = 1.0F;
       boolean mist = true;
       boolean glow = true;
@@ -473,7 +466,6 @@ final class WeatherFx {
    Fx fx() {
       Fx f = new Fx();
       f.quality = this.quality;
-      f.wind = this.windAmt;
       f.reach = this.reach;
       f.mist = this.mist;
       f.glow = this.boltGlow;
@@ -520,13 +512,6 @@ final class WeatherFx {
       out[0] = Math.max(0.0F, Math.min(1.0F, r));
       out[1] = Math.max(0.0F, Math.min(1.0F, g));
       out[2] = Math.max(0.0F, Math.min(1.0F, b));
-   }
-
-   /** Horizontal lean of the top of a distant curtain, in blocks along x and z. */
-   static void windShear(float windX, float windZ, float gust, float height, float amt, float[] out) {
-      float k = 0.015F * gust * Math.max(0.0F, height) * amt;
-      out[0] = windX * k;
-      out[1] = windZ * k;
    }
 
    /** Opacity of the low ground haze under a distant rain curtain. */
@@ -933,7 +918,6 @@ final class WeatherFx {
       VB mist = res.mist == null ? acquire() : res.mist;
       res.mist = mist;
       float[] o3 = new float[4];
-      float[] shear = new float[2];
       float[] tint = new float[3];
       Weather wx = world == null ? null : world.weather;
       // Plain = one plane per cell, Normal = two, Detailed = three plus a lit storm
@@ -984,8 +968,6 @@ final class WeatherFx {
                }
 
                float height = topY - ground;
-               float gust = 1.0F + 0.40F * o3[2] + 0.14F * (float)Math.sin(sn.ts * 1.7 + wx0 * 0.002);
-               windShear(sn.windX, sn.windZ, gust, height, fx.wind, shear);
                float flashLocal = fx.flash * 0.22F;
                if (fx.glow && fx.boltAmt > 0.001F) {
                   double bdx = wx0 - fx.boltX;
@@ -1004,9 +986,8 @@ final class WeatherFx {
                   double ang = pl * Math.PI / 3.0 + ((gx0 + di) * 7 + (gz0 + dj) * 13) % 5 * 0.2;
                   float ax = (float)Math.cos(ang) * hw;
                   float az = (float)Math.sin(ang) * hw;
-                  float lean = 0.65F + 0.35F * pl / Math.max(1, planes - 1);
-                  float leanX = shear[0] * lean;
-                  float leanZ = shear[1] * lean;
+                  float leanX = 0.0F;
+                  float leanZ = 0.0F;
                   float ur = hw * 2.0F / 40.0F;
                   float uOff = ((gx0 + di) * 31 + (gz0 + dj) * 17 + pl * 5) % 13 * 0.31F;
                   // rows: above the cloud base (invisible), cloud base (full), mid, ground
@@ -1260,7 +1241,6 @@ final class WeatherFx {
          this.drawNear(partial, tint);
          this.drawBolts(partial);
       }
-      this.drawWindStreaks(partial);
       GL11.glDepthMask(true);
       GL11.glDisable(3042);
       GL11.glDisable(2912);
@@ -1301,7 +1281,7 @@ final class WeatherFx {
       GL11.glMatrixMode(5890);
       GL11.glPushMatrix();
       GL11.glLoadIdentity();
-      GL11.glTranslatef(0.0F, (float)(sn.ts * (1.4 + 0.8 * this.windAmt) % 1.0), 0.0F);
+      GL11.glTranslatef(0.0F, (float)(sn.ts * 1.4 % 1.0), 0.0F);
       GL11.glMatrixMode(5888);
       GL11.glEnableClientState(32884);
       GL11.glEnableClientState(32886);
@@ -1345,44 +1325,6 @@ final class WeatherFx {
       return this.uj0[0] * (double)CELLS[0] + sn.oaz;
    }
 
-   /** Fine camera-relative streaks show air movement even on a dry day and remain occluded by terrain. */
-   void drawWindStreaks(float partial) {
-      Game g = this.r.g;
-      if (g == null || g.world == null || g.player == null || g.player.eyeInWater) return;
-      double speed = Math.sqrt((double)this.windX * this.windX + (double)this.windZ * this.windZ);
-      if (speed < 0.8) return;
-      double dx = this.windX / speed, dz = this.windZ / speed;
-      double px = -dz, pz = dx;
-      double time = (g.world.wind.tick + partial) / 20.0;
-      float strength = (float)Math.max(0.18, Math.min(1.0, speed / 10.0)) * this.windAmt;
-      float gust = 0.72F + 0.28F * (float)Math.sin(time * 2.0 + g.world.wind.gust * 5.0);
-      float len = (float)(1.25 + Math.min(2.4, speed * 0.12));
-      GL11.glDisable(3553);
-      for (int pass = 0; pass < 2; pass++) {
-         GL11.glBlendFunc(770, pass == 0 ? 771 : 1);
-         GL11.glLineWidth(pass == 0 ? 2.6F : 1.15F);
-         GL11.glBegin(1);
-         for (int i = 0; i < 48; i++) {
-            long h = g.world.wind.seed + i * 0x9E3779B97F4A7C15L;
-            double across = ((h >>> 17 & 0xFFFFL) / 65535.0) * 25.0 - 12.5;
-            double yoff = ((h >>> 33 & 0xFFFFL) / 65535.0) * 9.0 - 4.5;
-            double phase = (h >>> 1 & 0xFFFFL) / 65535.0 * 22.0;
-            double along = (phase + time * (0.5 + speed * 0.70)) % 22.0 - 11.0;
-            double x = dx * along + px * across;
-            double z = dz * along + pz * across;
-            float alpha = pass == 0 ? 0.24F * strength : (0.24F + 0.20F * strength) * gust;
-            if (pass == 0) GL11.glColor4f(0.22F, 0.34F, 0.48F, alpha);
-            else GL11.glColor4f(0.72F, 0.88F, 1.0F, alpha);
-            GL11.glVertex3d(x, yoff, z);
-            GL11.glVertex3d(x + dx * len * gust, yoff + 0.025, z + dz * len * gust);
-         }
-         GL11.glEnd();
-      }
-      GL11.glLineWidth(1.0F);
-      GL11.glBlendFunc(770, 771);
-      GL11.glEnable(3553);
-   }
-
    /** Rain / snow streaks in a disc around the camera, stopped by whatever is overhead (the chunk heightmap). */
    void drawNear(float partial, float[] tint) {
       float amount = this.rain;
@@ -1402,9 +1344,6 @@ final class WeatherFx {
       float lr = Math.min(1.0F, tint[0] * bright + this.flash * 0.25F);
       float lg = Math.min(1.0F, tint[1] * bright + this.flash * 0.28F);
       float lb = Math.min(1.0F, tint[2] * bright + this.flash * 0.35F);
-      float gust = 1.0F + 0.40F * this.storm + 0.16F * (float)Math.sin(t * 1.8);
-      float wx = this.snap.windX * 0.015F * gust;
-      float wz = this.snap.windZ * 0.015F * gust;
       GL11.glEnable(3553);
       GL11.glTexEnvi(8960, 8704, 8448);
       for (int pass = 0; pass < 2; pass++) {
@@ -1450,27 +1389,22 @@ final class WeatherFx {
                float uoff = (hash & 31) / 32.0F;
                float speed = pass == 0 ? (float)(t * (1.62 + (hash >> 5 & 7) * 0.06)) : (float)(t * (0.28 + (hash >> 5 & 7) * 0.025));
                float vOff = (hash >> 8 & 63) / 64.0F + speed;
-               float sway = pass == 0
-                  ? (float)(Math.sin(t * 2.1 + (hash & 63)) * 0.08)
-                  : (float)(Math.sin(t * 1.3 + (hash & 255)) * 0.38);
                float hgt = (float)(yt - yb);
                float v0 = vOff;
                float v1 = vOff + hgt / (pass == 0 ? 13.0F : 6.0F);
                float u0 = uoff;
                float u1 = uoff + (pass == 0 ? 0.5F : 1.0F);
                GL11.glColor4f(lr, lg, lb, alpha);
-               float tx = (float)(x + 0.5 - cx) + sway;
+               float tx = (float)(x + 0.5 - cx);
                float tz2 = (float)(z + 0.5 - cz);
-               float topShiftX = wx * hgt * (pass == 0 ? 1.0F : 0.45F);
-               float topShiftZ = wz * hgt * (pass == 0 ? 1.0F : 0.45F);
                GL11.glTexCoord2f(u0, v0);
                GL11.glVertex3f(tx - px, (float)(yb - cy), tz2 - pz);
                GL11.glTexCoord2f(u1, v0);
                GL11.glVertex3f(tx + px, (float)(yb - cy), tz2 + pz);
                GL11.glTexCoord2f(u1, v1);
-               GL11.glVertex3f(tx + px + topShiftX, (float)(yt - cy), tz2 + pz + topShiftZ);
+               GL11.glVertex3f(tx + px, (float)(yt - cy), tz2 + pz);
                GL11.glTexCoord2f(u0, v1);
-               GL11.glVertex3f(tx - px + topShiftX, (float)(yt - cy), tz2 - pz + topShiftZ);
+               GL11.glVertex3f(tx - px, (float)(yt - cy), tz2 - pz);
 
                if (d2 < 49.0) {
                   float qx = (px - pz) * 0.68F;
@@ -1485,9 +1419,9 @@ final class WeatherFx {
                   GL11.glTexCoord2f(u1b, v0b);
                   GL11.glVertex3f(tx + qx, (float)(yb - cy), tz2 + qz);
                   GL11.glTexCoord2f(u1b, v1b);
-                  GL11.glVertex3f(tx + qx + topShiftX, (float)(yt - cy), tz2 + qz + topShiftZ);
+                  GL11.glVertex3f(tx + qx, (float)(yt - cy), tz2 + qz);
                   GL11.glTexCoord2f(u0b, v1b);
-                  GL11.glVertex3f(tx - qx + topShiftX, (float)(yt - cy), tz2 - qz + topShiftZ);
+                  GL11.glVertex3f(tx - qx, (float)(yt - cy), tz2 - qz);
                }
             }
          }

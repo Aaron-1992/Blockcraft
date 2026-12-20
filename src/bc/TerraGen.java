@@ -13,7 +13,7 @@ public class TerraGen extends Gen {
    private static final double[] SPLINE_H = new double[]{22.0, 32.0, 44.0, 55.0, 61.0, 64.0, 66.0, 72.0, 86.0, 100.0};
 
    final WorldSettings st;
-   /** Update 6.21: the layered cave generator and the underground structures (only terrainVer >= 3). */
+   /** Update 6.21: layered caves are enabled at terrainVer >= 3; V6.40 landforms use terrainVer >= 4. */
    final CaveWorks caves;
    final double bs;
    final double vs;
@@ -41,6 +41,10 @@ public class TerraGen extends Gen {
    final Noise nRavW;
    final Noise nFl;
    final Noise nBad;
+   final Noise nLandform;
+   final Noise nUplift;
+   final Noise nPlateau;
+   final Noise nCanyon;
    /** Update 6.22: low-frequency warps for meandering, smooth biome borders and mountain terraces. */
    final Noise nBlend;
    final Noise nTerrace;
@@ -77,6 +81,11 @@ public class TerraGen extends Gen {
       this.nRavW = new Noise(r.nextLong());
       this.nFl = new Noise(r.nextLong());
       this.nBad = new Noise(r.nextLong());
+      // Separate deterministic streams keep terrainVer 1 and its historical palette unchanged.
+      this.nLandform = new Noise(seed ^ 0x4C414E44464F524DL);
+      this.nUplift = new Noise(seed ^ 0x55504C4946544E4FL);
+      this.nPlateau = new Noise(seed ^ 0x504C41544541554CL);
+      this.nCanyon = new Noise(seed ^ 0x43414E594F4E4E4FL);
       this.nBlend = new Noise(r.nextLong());
       this.nTerrace = new Noise(r.nextLong());
       int[] pal = new int[]{Blocks.STAINED0 + 1, Blocks.STAINED0, Blocks.STAINED0 + 4, Blocks.STAINED0 + 12, Blocks.STAINED0 + 14, Blocks.STAINED0 + 8, Blocks.TERRACOTTA};
@@ -102,6 +111,8 @@ public class TerraGen extends Gen {
       double sw;
       double bad;
       double isle;
+      double range, plateau, canyon, volcano;
+      boolean volcanoCrater;
       double tEff;
       /** V6.35: height before the deep-world lift; climate/biome rules use this. */
       int genH;
@@ -240,6 +251,33 @@ public class TerraGen extends Gen {
          }
       }
 
+      double range = 0.0, plateau = 0.0, canyon = 0.0, volcano = 0.0;
+      boolean volcanoCrater = false;
+      if (this.st.terrainVer >= 4) {
+         double land = smooth(-0.12, 0.16, c);
+         double region = this.nLandform.fbm(x * k / 1320.0, z * k / 1320.0, 3);
+         double uplift = this.nUplift.fbm(x * k / 355.0 + 17.0, z * k / 355.0 - 23.0, 3);
+         double ridges = 1.0 - Math.abs(this.nUplift.fbm(x * k / 148.0 - 7.0, z * k / 148.0 + 31.0, 2));
+         range = land * smooth(-0.12, 0.42, region) * smooth(-0.10, 0.44, uplift);
+         hd += range * (18.0 + 68.0 * smooth(0.12, 0.78, ridges));
+
+         double table = this.nPlateau.fbm(x * k / 570.0 + 41.0, z * k / 570.0 - 29.0, 3);
+         plateau = land * smooth(0.22, 0.59, table) * (1.0 - range * 0.72) * (1.0 - sw * 0.88);
+         double mesa = 74.0 + 22.0 * smooth(-0.55, 0.55, region) + 7.0 * this.nPlateau.fbm(x * k / 130.0, z * k / 130.0, 2);
+         double step = Math.floor(mesa / 9.0) * 9.0;
+         double ledge = step + smooth(0.54, 0.94, mesa / 9.0 - Math.floor(mesa / 9.0)) * 9.0;
+         hd += (ledge - hd) * plateau * 0.78;
+
+         double channel = Math.abs(this.nCanyon.fbm(x * k / 295.0, z * k / 295.0, 3)
+            + 0.16 * this.nCanyon.fbm(x * k / 82.0 + 5.0, z * k / 82.0 - 13.0, 2));
+         canyon = (1.0 - smooth(0.022, 0.105, channel)) * range;
+         hd -= canyon * (13.0 + 26.0 * range);
+
+         volcano = volcanoProfile(x, z) * land;
+         hd += volcano;
+         volcanoCrater = volcano < -1.0;
+      }
+
       // rivers along the zero lines of a noise; the distance to the line (in blocks) makes them the same width everywhere
       double rf = 0.0;
       if (c > -0.12 && !(isle > 0.2) && hd < 104.0) {
@@ -287,6 +325,11 @@ public class TerraGen extends Gen {
       o.sw = sw;
       o.bad = bad;
       o.isle = isle;
+      o.range = range;
+      o.plateau = plateau;
+      o.canyon = canyon;
+      o.volcano = volcano;
+      o.volcanoCrater = volcanoCrater;
       o.genH = (int)clamp(Math.floor(hd), 4.0, 245.0);
       o.h = o.genH + this.st.depth;
       o.tEff = t - Math.max(0.0, o.genH - 82.0) * 0.0035;
@@ -314,6 +357,33 @@ public class TerraGen extends Gen {
       o.altBiome = alt;
       o.blend = blend;
       if (st.aquatic && Biomes.ocean(o.biome)) o.biome=Aquatic.ocean(t,o.genH);
+   }
+
+   private static long landformHash(long seed, int x, int z) {
+      long h = seed ^ (long)x * 0x9E3779B97F4A7C15L ^ (long)z * 0xC2B2AE3D27D4EB4FL;
+      h ^= h >>> 30; h *= 0xBF58476D1CE4E5B9L;
+      h ^= h >>> 27; h *= 0x94D049BB133111EBL;
+      return h ^ h >>> 31;
+   }
+
+   /** A few deterministic volcanic islands per large region, with a broad caldera bowl. */
+   double volcanoProfile(int x, int z) {
+      int gx0 = Math.floorDiv(x, 940), gz0 = Math.floorDiv(z, 940);
+      double best = 0.0;
+      double bestD = Double.POSITIVE_INFINITY;
+      for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
+         int gx = gx0 + dx, gz = gz0 + dz;
+         long h = landformHash(this.seed ^ 0x564F4C43414E4FL, gx, gz);
+         if ((h & 7L) != 0L) continue;
+         double cx = gx * 940.0 + ((h >>> 8) & 1023L) * 0.72;
+         double cz = gz * 940.0 + ((h >>> 20) & 1023L) * 0.72;
+         double radius = 118.0 + ((h >>> 32) & 63L);
+         double d = Math.sqrt((x - cx) * (x - cx) + (z - cz) * (z - cz)) / radius;
+         if (d >= 1.0 || d >= bestD) continue;
+         bestD = d;
+         best = d < 0.24 ? -24.0 * (1.0 - d / 0.24) : 86.0 * (1.0 - d);
+      }
+      return best;
    }
 
    static int pick(Cl o) {
@@ -733,6 +803,15 @@ public class TerraGen extends Gen {
             ch.waterColor[i] = Biomes.waterTint(s.biome);
             int slope = Math.max(Math.max(Math.abs(h - g[(z + 1) * 18 + x].h), Math.abs(h - g[(z + 1) * 18 + x + 2].h)), Math.max(Math.abs(h - g[z * 18 + x + 1].h), Math.abs(h - g[(z + 2) * 18 + x + 1].h)));
             this.surface(s, slope, wx, wz, rule);
+            if (this.st.terrainVer >= 4 && s.volcano > 10.0) {
+               rule[0] = Blocks313.ANDESITE;
+               rule[1] = Blocks.STONE;
+               rule[2] = 5;
+            } else if (this.st.terrainVer >= 4 && s.volcanoCrater) {
+               rule[0] = Blocks.OBSIDIAN;
+               rule[1] = Blocks313.ANDESITE;
+               rule[2] = 4;
+            }
             int top = rule[0];
             int fill = rule[1];
             int fd = rule[2];
@@ -902,6 +981,10 @@ public class TerraGen extends Gen {
                      }
                   }
                }
+            }
+            if (this.st.terrainVer >= 4 && s.volcanoCrater && h > this.st.sea() + 7) {
+               b[Chunk.idx(x, Math.max(1, h - 1), z)] = (short)Blocks.OBSIDIAN;
+               b[Chunk.idx(x, h, z)] = (short)Blocks.LAVA;
             }
          }
       }

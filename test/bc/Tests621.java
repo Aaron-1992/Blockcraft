@@ -120,7 +120,6 @@ final class Tests621 {
       eq(true, f.weatherRainbow, "rainbows on by default");
       eq(true, f.weatherMist, "ground mist on by default");
       eq(true, f.weatherBoltGlow, "lightning glow on by default");
-      eq(1.0F, f.weatherWind, "normal wind by default");
       eq(1.0F, f.weatherReach, "normal weather distance by default");
 
       f.caveStructures = false;
@@ -131,7 +130,6 @@ final class Tests621 {
       f.weatherRainbow = false;
       f.weatherMist = false;
       f.weatherBoltGlow = false;
-      f.weatherWind = 0.5F;
       f.weatherReach = 1.4F;
       f.save();
       Options b = new Options(dir);
@@ -144,7 +142,6 @@ final class Tests621 {
       eq(false, b.weatherRainbow, "rainbows persisted");
       eq(false, b.weatherMist, "ground mist persisted");
       eq(false, b.weatherBoltGlow, "lightning glow persisted");
-      eq(0.5F, b.weatherWind, "wind strength persisted");
       eq(1.4F, b.weatherReach, "weather distance persisted");
 
       // a hand-edited options.txt cannot break the sliders
@@ -156,7 +153,6 @@ final class Tests621 {
       c.load();
       eq(0.4F, c.caveRichness, "cave richness is clamped");
       eq(2, c.weatherQuality, "weather quality is clamped");
-      eq(2.0F, c.weatherWind, "wind is clamped");
       eq(0.5F, c.weatherReach, "weather distance is clamped");
    }
 
@@ -174,7 +170,6 @@ final class Tests621 {
       check(button(g, "Cave Lakes"), "cave lakes are configurable");
       check(button(g, "Weather Detail"), "weather detail is configurable");
       check(button(g, "Weather Distance"), "weather distance is configurable");
-      check(button(g, "Wind Strength"), "wind strength is configurable");
       check(button(g, "Ground Mist"), "ground mist is configurable");
       check(button(g, "Rainbows"), "rainbows are configurable");
       check(button(g, "Lightning Glow"), "lightning glow is configurable");
@@ -198,10 +193,9 @@ final class Tests621 {
       eq(1.0F, g.opt.caveRichness, "reset restores cave richness");
       eq(2, g.opt.weatherQuality, "reset restores weather quality");
       eq(true, g.opt.weatherRainbow, "reset restores rainbows");
-      eq(1.0F, g.opt.weatherWind, "reset restores wind");
 
       Screens.applyNewWorldSettings(g);
-      eq(3, g.newSettings.terrainVer, "a new world gets the V6.21 caves");
+      eq(4, g.newSettings.terrainVer, "a new world gets V6.40 varied landforms with the V6.21 caves");
       eq(1.6F, g.newSettings.caveScale, "cave size is copied");
       eq(true, g.newSettings.caveStructures, "cave structures are copied");
       eq(true, g.newSettings.caveLayers, "cave strata are copied");
@@ -238,7 +232,7 @@ final class Tests621 {
       Properties hi = new Properties();
       hi.setProperty("gentype", "1");
       hi.setProperty("terrainver", "99");
-      eq(3, WorldSettings.load(hi).terrainVer, "a future terrain version is clamped to 3");
+      eq(4, WorldSettings.load(hi).terrainVer, "a future terrain version is clamped to 4");
       hi.setProperty("terrainver", "-7");
       eq(1, WorldSettings.load(hi).terrainVer, "a negative terrain version is clamped to 1");
 
@@ -497,15 +491,7 @@ final class Tests621 {
       WeatherFx.curtainTint(1, 0.0F, 1.0F, 0.1F, 100.0F, 0.0F, b);
       check(b[0] > a[0], "a low sun puts a warm rim on the rain");
 
-      float[] s0 = new float[2];
-      float[] s1 = new float[2];
-      WeatherFx.windShear(5.0F, -2.0F, 1.4F, 100.0F, 0.0F, s0);
-      WeatherFx.windShear(5.0F, -2.0F, 1.4F, 100.0F, 1.0F, s1);
-      eq(0.0F, s0[0], "no wind setting means no lean");
-      check(s1[0] > 0.0F && s1[1] < 0.0F, "the wind leans the top of a curtain along both axes");
-      WeatherFx.windShear(5.0F, -2.0F, 1.4F, 100.0F, 2.0F, s0);
-      check(Math.abs(s0[0] - 2.0F * s1[0]) < 0.001F, "the wind setting scales the lean");
-
+      check(WeatherFx.mistAlpha(1.0F, 100.0F, 0.0F) > 0.0F, "rain makes ground haze");
       check(WeatherFx.mistAlpha(1.0F, 100.0F, 0.0F) > 0.0F, "rain makes ground haze");
       check(WeatherFx.mistAlpha(1.0F, 5000.0F, 0.0F) == 0.0F, "haze fades out past the horizon");
       check(WeatherFx.mistAlpha(0.0F, 100.0F, 0.0F) == 0.0F, "no rain means no haze");
@@ -587,7 +573,7 @@ final class Tests621 {
    }
 
    static void shaderAndVersion() {
-      eq("6.39", Game.VERSION_STR, "the game version is 6.37");
+      eq("6.40", Game.VERSION_STR, "the game version is 6.37");
       check(ShaderSrc.CLOUD_FS.contains("uniform float wxBeauty"), "the cloud shader has the beauty uniform");
       check(ShaderSrc.CLOUD_FS.contains("warm sunset rim"), "the cloud shader has a warm sunset rim");
       check(ShaderSrc.CLOUD_FS.contains("silver lining"), "the cloud shader still has silver linings");

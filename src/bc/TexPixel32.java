@@ -171,6 +171,8 @@ final class TexPixel32 {
    static int[] tile(int tile, int[] src, boolean animated) {
       int[] custom = ResourcePacks.overridePixels(tile, 0, SIZE);
       if (custom != null) return custom;
+      if (TexFresh16.handles(tile))
+         return TexFresh16.frame32(tile, 0);
       if(tile>=KineticArt.BASE&&tile<KineticArt.BASE+KineticArt.COUNT)return KineticArt.paint(tile);
       // 6.3 painters below stay byte-for-byte stable. Every other populated family
       // is now painted natively, not silently enlarged from the old CPU atlas.

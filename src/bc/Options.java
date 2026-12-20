@@ -119,7 +119,7 @@ public final class Options {
    /** Update 6.20: nearby mobs show as dots on both maps. */
    public boolean minimapMobs = true;
    /** Update 6.20: minimap edge length index into MapView.SIZES = {64, 96, 128} GUI units. */
-   /** V6.38: show season, ambient temperature and wind chill in the HUD. */
+   /** V6.38: show the season and ambient temperature in the HUD. */
    public boolean climateHud = true;
    public int minimapSize = 1;
    /** Update 6.20: blocks between the player and the edge of the minimap. */
@@ -146,8 +146,6 @@ public final class Options {
    public boolean weatherMist = true;
    /** Update 6.21: lightning lights the rain curtains around it. */
    public boolean weatherBoltGlow = true;
-   /** Update 6.21: wind strength for slanted distant rain and drifting snow (0.2..2.0). */
-   public float weatherWind = 1.0F;
    /** Update 6.21: how far distant rain curtains reach (0.5..1.5). */
    public float weatherReach = 1.0F;
    /** Update 6.22: new worlds use the Caves & Cliffs carver instead of the V6.21 layered caves. */
@@ -274,7 +272,6 @@ public final class Options {
                this.weatherRainbow = Boolean.parseBoolean(var2.getProperty("weatherRainbow", "true"));
                this.weatherMist = Boolean.parseBoolean(var2.getProperty("weatherMist", "true"));
                this.weatherBoltGlow = Boolean.parseBoolean(var2.getProperty("weatherBoltGlow", "true"));
-               this.weatherWind = clampf(Float.parseFloat(var2.getProperty("weatherWind", "1.0")), 0.2F, 2.0F);
                this.weatherReach = clampf(Float.parseFloat(var2.getProperty("weatherReach", "1.0")), 0.5F, 1.5F);
                this.caveCliffs = Boolean.parseBoolean(var2.getProperty("caveCliffs", "true"));
                this.deepWorld = Boolean.parseBoolean(var2.getProperty("deepWorld", "true"));
@@ -385,7 +382,6 @@ public final class Options {
       var1.setProperty("weatherRainbow", this.weatherRainbow + "");
       var1.setProperty("weatherMist", this.weatherMist + "");
       var1.setProperty("weatherBoltGlow", this.weatherBoltGlow + "");
-      var1.setProperty("weatherWind", this.weatherWind + "");
       var1.setProperty("weatherReach", this.weatherReach + "");
       var1.setProperty("caveCliffs", this.caveCliffs + "");
       var1.setProperty("deepWorld", this.deepWorld + "");

@@ -166,7 +166,7 @@ final class Tests622 {
    static void worldSettings() throws Exception {
       Game g = screen(480, 360);
       Screens.applyNewWorldSettings(g);
-      eq(3, g.newSettings.terrainVer, "new worlds still use terrainVer 3");
+      eq(4, g.newSettings.terrainVer, "new worlds use the V6.40 terrain version");
       eq(8, g.newSettings.caveVer, "new worlds get the V6.35 deep-world carver");
       eq(1, g.newSettings.biomeBorders, "new worlds get smooth biome borders");
       eq(1.0F, g.newSettings.treeDensity, "new worlds copy the tree density");

@@ -34,14 +34,14 @@ import org.lwjgl.opengl.GL13;
 import org.lwjgl.system.MemoryUtil;
 
 public final class Game {
-   public static final String VERSION_STR = "6.39";
+   public static final String VERSION_STR = "6.40";
    public static final String TITLE_STR = "Blockcraft V" + VERSION_STR;
    public Options opt;
    /** Update 6.18: last values pushed into the renderer by {@link #applyVideoTuning()}; -1 means "not applied yet". */
    private int tunedShadow = -1, tunedCloudRes = -1, tunedCloudSteps = -1, tunedBloom = -1, tunedShadowInterval = -1, tunedMips = -1;
    public World world;
    public Player player;
-   /** V6.38 player-specific ambient temperature, wind chill and exposure. */
+   /** V6.38 player-specific ambient temperature, wetness and thermal exposure. */
    final BodyTemp bodyTemp = new BodyTemp();
    public Renderer rend;
    Gui gui = new Gui();
@@ -4485,7 +4485,7 @@ public final class Game {
       }
    }
 
-   /** V6.28: occasional positional cave ambience - drips, wind, deep rumble,
+   /** V6.28: occasional positional cave ambience - drips, deep rumble,
     *  crystal chimes and gravel slides - only when there is rock overhead. */
    void caveAmbience() {
       if (this.world == null || this.player == null || this.player.dead) return;
@@ -4503,9 +4503,8 @@ public final class Game {
       double z = this.player.z + Math.sin(ang) * dist;
       int roll = this.rnd.nextInt(100);
       // V6.29: all of these are real CC0 WAV recordings, not synthesized tones.
-      String key = roll < 30 ? "cave_drip" : (roll < 48 ? "cave_wind"
-         : (roll < 60 ? "wind_gust" : (roll < 76 ? "cave_rumble"
-            : (roll < 90 ? "stone_crumble" : "geode_chime"))));
+      String key = roll < 36 ? "cave_drip" : (roll < 62 ? "cave_rumble"
+         : (roll < 82 ? "stone_crumble" : "geode_chime"));
       SoundEngine.play3D(this.world, key, x, py + 1.0, z,
          0.42F, 0.85F + this.rnd.nextFloat() * 0.32F);
    }
@@ -4526,8 +4525,6 @@ public final class Game {
       this.bodyTemp.tick(this);
       this.player.temperatureFactor = this.bodyTemp.movementFactor;
       if (!this.player.creative && !this.player.flying && !this.player.inWater && !this.player.inLava) {
-         this.player.vx += this.bodyTemp.windPushX;
-         this.player.vz += this.bodyTemp.windPushZ;
       }
       this.world.fire.particles(this);
       this.Tex_tick();
@@ -7035,12 +7032,10 @@ public final class Game {
       String season = this.world.settings.seasons ? Seasons.label(this.world.dayTime, this.world.settings.seasonDays) : "Seasons off";
       String air = String.format(java.util.Locale.ROOT, "Air %.1f C", this.bodyTemp.airC);
       String feels = String.format(java.util.Locale.ROOT, "Feels %.1f C", this.bodyTemp.feelsC);
-      String wind = "Wind " + this.world.wind.label();
-      this.gui.rect(x - 4.0F, y - 3.0F, w + 8.0F, 34.0F, 0x99060910);
+      this.gui.rect(x - 4.0F, y - 3.0F, w + 8.0F, 24.0F, 0x99060910);
       this.gui.text(Game.clipText(season, w), x, y, 0xFFFFE58A, true);
       int tc = this.bodyTemp.feelsC < 0.0F ? 0xFF9FD8FF : (this.bodyTemp.feelsC > 32.0F ? 0xFFFFA477 : 0xFFEAF2FA);
       this.gui.text(Game.clipText(air + "  " + feels, w), x, y + 10.0F, tc, true);
-      this.gui.text(Game.clipText(wind, w), x, y + 20.0F, 0xFFC3D5E8, true);
    }
 
    void drawHud() {

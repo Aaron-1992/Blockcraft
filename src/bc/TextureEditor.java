@@ -19,7 +19,7 @@ public final class TextureEditor {
 
    static int[] frame(int tile, int frame) {
       if (tile == 77) return BowSprite.pixels(frame % 4, frame >= 4);
-      if (tile == 40) return TexUtility32.furnace(true, frame);
+      if (tile == 40) return TexFresh16.frame32(40, frame);
       return TexRemaining32.frame(tile, frame);
    }
 

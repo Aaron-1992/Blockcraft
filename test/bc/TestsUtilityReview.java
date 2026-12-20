@@ -11,11 +11,11 @@ final class TestsUtilityReview {
       return t>=760&&t<=780||t>=39&&t<=43||t>=180&&t<=182||t>=231&&t<=234
          ||t>=265&&t<=267||t>=716&&t<=731||t>=105&&t<=124||t>=135&&t<=150
          ||t>=198&&t<=202||t>=190&&t<=192||t>=688&&t<=693
-         ||Arrays.binarySearch(new int[]{30,36,76,77,212,213,220,223,224,237,238,239,269,279,641,
+         ||Arrays.binarySearch(new int[]{30,36,37,38,76,77,212,213,220,223,224,237,238,239,269,279,641,
             644,645,646,659,662,663,664,669,671,677,678,679},t)>=0;
    }
    static void run() {
-      test("utility review: exact 129-cell scope preserves earlier reviews and explicit item exceptions",()->{
+      test("utility review: exact 131-cell scope preserves earlier reviews and explicit item exceptions",()->{
          ResourcePacks.select(ResourcePacks.ID_DEFAULT,null);Tex.initPixels();
          Properties before=new Properties();
          try(java.io.InputStream in=new java.io.FileInputStream("test/pixel32-color-nature.properties")){before.load(in);}
@@ -25,9 +25,9 @@ final class TestsUtilityReview {
             int[] art=BuildingBlockReviewPreview.pixels(t);
             boolean differs=Arrays.hashCode(art)!=Integer.parseInt(before.getProperty(""+t));
             check(differs==reopened(t),"exact requested review scope "+t);
-            if(differs){changed++;check(Arrays.equals(art,TexRemaining32.paint(t)),"native reviewed dispatch "+t);}
+            if(differs){changed++;check(Arrays.equals(art,TexFresh16.handles(t)?TexFresh16.frame32(t,0):TexRemaining32.paint(t)),"native reviewed dispatch "+t);}
          }
-         eq(129,changed,"108 existing cells and 21 new components");
+         eq(131,changed,"108 existing cells, 21 new components and two refreshed utility tops");
          for(int t:new int[]{196,218,4,10,35,534,535,536,537,538})
             check(Arrays.hashCode(BuildingBlockReviewPreview.pixels(t))==Integer.parseInt(before.getProperty(""+t)),"explicit exceptions and approved references "+t);
          check(Arrays.hashCode(BowSprite.previousPixels(0,false))==Integer.parseInt(before.getProperty("77")),"honest pre-review bow reference");

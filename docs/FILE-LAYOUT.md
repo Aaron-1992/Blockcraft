@@ -1,4 +1,4 @@
-# Repository / game-folder layout (V6.39)
+# Repository / game-folder layout (V6.40)
 
 The repo had accumulated **1.3 GB** of old update-pack ZIPs and three loose
 copies of full Windows downloads. V6.31 removes the 25 obsolete patch packs

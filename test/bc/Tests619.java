@@ -163,7 +163,7 @@ final class Tests619 {
       eq(true, g.opt.newTerrain, "reset restores new terrain");
 
       Screens.applyNewWorldSettings(g);
-      eq(3, g.newSettings.terrainVer, "a new world gets the V6.21 layered caves");
+      eq(4, g.newSettings.terrainVer, "a new world gets V6.40 varied landforms with the V6.21 caves");
       eq(1.6F, g.newSettings.caveScale, "the cave size is copied into the new world");
       g.opt.newTerrain = false;
       Screens.applyNewWorldSettings(g);

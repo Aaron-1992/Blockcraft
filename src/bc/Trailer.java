@@ -46,28 +46,28 @@ final class Trailer {
 
    /** 24 shots, hard cuts, exactly 60 seconds. */
    static final Shot[] SHOTS = {
-      new Shot(0.0, 2.5, 0, "A WORLD", "of your own", 0, 1000L, 0, "wind_gust", 0),
+      new Shot(0.0, 2.5, 0, "A WORLD", "of your own", 0, 1000L, 0, "leaf_rustle", 0),
       new Shot(2.5, 4.5, 1, "", "", 1, 2400L, 0, "leaf_rustle", 0),
       new Shot(4.5, 7.0, 2, "", "", 2, 5200L, 0, "geode_chime", 0),
-      new Shot(7.0, 9.0, 3, "", "", 3, 7600L, 0, "cave_wind", 0),
+      new Shot(7.0, 9.0, 3, "", "", 3, 7600L, 0, "cave_drip", 0),
       new Shot(9.0, 12.0, 4, "EXPLORE", "28 biomes, one seed", 4, 6000L, 0, "tree_crash", 0),
-      new Shot(12.0, 14.0, 5, "", "", 5, 9000L, 0, "wind_gust", 0),
+      new Shot(12.0, 14.0, 5, "", "", 5, 9000L, 0, "leaf_rustle", 0),
       new Shot(14.0, 16.5, 6, "", "", 6, 12000L, 3, "cave_rumble", 1),
       new Shot(16.5, 18.5, 7, "", "", 7, 13500L, 3, "stone_crumble", 1),
       new Shot(18.5, 21.5, 0, "BUILD", "blocks, redstone, machines", 2, 11000L, 0, "cave_drip", 1),
       new Shot(21.5, 23.5, 7, "", "", 0, 8000L, 0, "leaf_rustle", 1),
       new Shot(23.5, 26.0, 2, "", "", 5, 6000L, 0, "geode_chime", 1),
-      new Shot(26.0, 28.0, 1, "", "", 3, 4000L, 0, "cave_wind", 1),
+      new Shot(26.0, 28.0, 1, "", "", 3, 4000L, 0, "cave_drip", 1),
       new Shot(28.0, 31.0, 3, "DIG DEEPER", "caves that reach daylight", 7, 12500L, 0, "tree_crash", 2),
-      new Shot(31.0, 33.0, 6, "", "", 1, 14500L, 0, "wind_gust", 2),
+      new Shot(31.0, 33.0, 6, "", "", 1, 14500L, 0, "leaf_rustle", 2),
       new Shot(33.0, 35.5, 4, "", "", 6, 16500L, 0, "cave_rumble", 2),
       new Shot(35.5, 37.5, 5, "", "", 4, 18500L, 0, "stone_crumble", 2),
       new Shot(37.5, 40.5, 1, "SURVIVE", "weather, night, mobs", 3, 7500L, 3, "cave_rumble", 2),
-      new Shot(40.5, 42.5, 0, "", "", 5, 9500L, 3, "wind_gust", 2),
+      new Shot(40.5, 42.5, 0, "", "", 5, 9500L, 3, "leaf_rustle", 2),
       new Shot(42.5, 45.0, 2, "", "", 0, 11500L, 0, "cave_drip", 3),
       new Shot(45.0, 47.0, 7, "", "", 2, 13500L, 0, "leaf_rustle", 3),
       new Shot(47.0, 50.0, 5, "TOGETHER", "mini games & multiplayer", 6, 18000L, 0, "geode_chime", 3),
-      new Shot(50.0, 52.0, 3, "", "", 4, 20500L, 0, "cave_wind", 3),
+      new Shot(50.0, 52.0, 3, "", "", 4, 20500L, 0, "cave_drip", 3),
       new Shot(52.0, 54.5, 6, "", "", 1, 22500L, 0, "tree_crash", 3),
       new Shot(54.5, 60.0, 0, "BLOCKCRAFT", "V6.31  -  PLAY IT NOW", 7, 1000L, 0, "geode_chime", 3),
    };
@@ -286,7 +286,7 @@ final class Trailer {
       WorldSettings ws = new WorldSettings();
       ws.type = WorldSettings.DEFAULT;
       ws.aquatic = true;
-      ws.terrainVer = 3;
+      ws.terrainVer = 4;
       ws.caveVer = 8;
       ws.depth = 128;
       ws.biomeBorders = 1;

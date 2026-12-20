@@ -569,7 +569,7 @@ final class Screens {
    static void applyNewWorldSettings(Game g) {
       if (g.opt == null) return;
       WorldSettings ws = g.newSettings;
-      ws.terrainVer = g.opt.newTerrain ? 3 : 1;
+      ws.terrainVer = g.opt.newTerrain ? 4 : 1;
       ws.caveScale = g.opt.caveScale;
       ws.caveDensity = g.opt.caveDensity;
       ws.mountainScale = g.opt.mountainScale;
@@ -625,13 +625,8 @@ final class Screens {
       float leftEnd = ry + 70.0F;
       if (gui.h >= 360.0F) {
          ui.toggle("Four Seasons", ws.seasons, x0, ry + 96.0F, colW, 20.0F,
-            "A year cycles through spring, summer, autumn and winter. Season length and wind can be changed in the in-world Gameplay options.",
+            "A year cycles through spring, summer, autumn and winter. Season length can be changed in the in-world Gameplay options.",
             () -> ws.seasons = !ws.seasons);
-         String[] windNames = {"Calm", "Natural", "Strong"};
-         ui.button("Wind: " + windNames[Options.clamp(ws.windLevel, 0, 2)], x0, ry + 120.0F, colW, 20.0F, true,
-            "A spatially varying local wind field influences player wind chill and weather drift.",
-            () -> ws.windLevel = (ws.windLevel + 1) % 3);
-         leftEnd = ry + 142.0F;
       }
       // Update 6.18: the aquatic generator (and therefore the five new ocean biomes) is a visible choice here.
       if (gui.h >= 300.0F) {
@@ -1304,8 +1299,6 @@ final class Screens {
             "How far out rain curtains and ground haze are drawn.", v -> o.weatherReach = 0.5F + v);
       });
       cells.add(y -> {
-         ui.slider("Wind Strength: " + String.format("%.2f", o.weatherWind) + "x", x0, y, colW, 20.0F, (o.weatherWind - 0.2F) / 1.8F,
-            "Slant of distant rain and drift of snow curtains.", v -> o.weatherWind = 0.2F + v * 1.8F);
          ui.toggle("Ground Mist", o.weatherMist, x1, y, colW, 20.0F,
             "Low drifting haze under distant rain, so storms meet the ground.", () -> o.weatherMist = !o.weatherMist);
       });
@@ -1419,7 +1412,6 @@ final class Screens {
       o.weatherRainbow = true;
       o.weatherMist = true;
       o.weatherBoltGlow = true;
-      o.weatherWind = 1.0F;
       o.weatherReach = 1.0F;
       o.caveCliffs = true;
       o.biomeBorders = 1;
@@ -1513,7 +1505,7 @@ final class Screens {
       oy += row;
       if (shows(oy, row, top, viewH)) {
          ui.toggle("Climate HUD", o.climateHud, x0, oy, colW, 20.0F,
-            "Show season, air temperature, feels-like temperature and local wind while playing.", () -> o.climateHud = !o.climateHud);
+            "Show season, air temperature and feels-like temperature while playing.", () -> o.climateHud = !o.climateHud);
          if (g.world != null) {
             ui.toggle("Seasons", g.world.settings.seasons, x1, oy, colW, 20.0F,
                "Enable or pause the four-season cycle for this world.", () -> {
@@ -1530,12 +1522,6 @@ final class Screens {
                int at = 0;
                for (int i = 0; i < days.length; i++) if (days[i] == g.world.settings.seasonDays) at = i;
                g.world.settings.seasonDays = days[(at + 1) % days.length];
-            });
-         String[] winds = {"Calm", "Natural", "Strong"};
-         ui.button("Wind: " + winds[Options.clamp(g.world.settings.windLevel, 0, 2)], x1, oy, colW, 20.0F, true,
-            "Changes deterministic local wind strength for this world.", () -> {
-               g.world.settings.windLevel = (g.world.settings.windLevel + 1) % 3;
-               g.world.wind.scale = g.world.settings.windLevel;
             });
       }
 

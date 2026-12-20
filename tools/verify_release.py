@@ -66,7 +66,9 @@ def required(version):
     if tuple(map(int, version.split("."))) >= (6, 35):
         extra += ("Caves8", "CaveStructures8", "Menus635", "Chunk", "Gen")
     if tuple(map(int, version.split("."))) >= (6, 38):
-        extra += ("BodyTemp", "Seasons", "Wind")
+        extra += ("BodyTemp", "Seasons")
+    if tuple(map(int, version.split("."))) >= (6, 39):
+        extra += ("TexFresh16",)
     return REQUIRED + extra
 
 

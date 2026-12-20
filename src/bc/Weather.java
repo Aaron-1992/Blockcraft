@@ -8,7 +8,7 @@ import java.util.Random;
 /**
  * Update 3.8 - weather.
  * <p>
- * The weather is not one global switch like in Minecraft but a FIELD over the map that drifts with the wind:
+ * The weather is not one global switch like in Minecraft but a field over the map that evolves over time:
  * <pre>  s(x, z, t) = 0.62 * mapA(p - offA(t)) + 0.38 * mapB(p - offB(t)) + climate(t) [+ forcing] [+ storm cells]</pre>
  * Two tileable noise maps move at slightly different speeds (so storms are born, grow and fade instead of just
  * sliding by) and a slow "climate" cycle makes some stretches dry and some stormy. Thresholds on s give the three
@@ -233,8 +233,8 @@ public final class Weather {
       public final float lo, hi, amt;
       /** storm cells x, z, radius, strength (0..1); positions are already drifted to this moment */
       public final float[] cells;
-      /** wind in blocks per second (the drift of layer A) */
-      public final float windX, windZ;
+      /** independent advection of cloud layer A, in blocks per second */
+      public final float flowX, flowZ;
       /** weather switched on (/weather off keeps only fair-weather clouds) */
       public final boolean on;
       /** how calm the natural sky is held: 1 = capped at fair-weather clouds, 0 = natural (new worlds, screenshots) */
@@ -280,8 +280,8 @@ public final class Weather {
          double dt = 0.5;
          float layerX = (float)((offAx(ts + dt) - offAx(ts - dt)) / (2 * dt));
          float layerZ = (float)((offAz(ts + dt) - offAz(ts - dt)) / (2 * dt));
-         this.windX = world == null ? layerX : (float)(world.wind.x * 0.65 + layerX * 0.35);
-         this.windZ = world == null ? layerZ : (float)(world.wind.z * 0.65 + layerZ * 0.35);
+         this.flowX = layerX;
+         this.flowZ = layerZ;
       }
 
       /** The raw weather value at a point. */
@@ -375,12 +375,12 @@ public final class Weather {
       }
    }
 
-   /** Summons a thunderstorm {@code dist} blocks upwind of (px, pz) that drifts over that spot. Returns the cell. */
+   /** Summons a thunderstorm {@code dist} blocks along the weather layer's flow from (px, pz). Returns the cell. */
    public Cell summonStorm(double px, double pz, double dist) {
       Snap s = this.snap(this.ticks / 20.0);
-      double wl = Math.max(0.001, Math.sqrt(s.windX * s.windX + s.windZ * s.windZ));
-      double ux = s.windX / wl;
-      double uz = s.windZ / wl;
+      double wl = Math.max(0.001, Math.sqrt(s.flowX * s.flowX + s.flowZ * s.flowZ));
+      double ux = s.flowX / wl;
+      double uz = s.flowZ / wl;
       Cell c = new Cell();
       double lateral = (this.rnd.nextDouble() - 0.5) * 160.0;
       c.x = px - ux * dist - uz * lateral;

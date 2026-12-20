@@ -179,7 +179,7 @@ final class Tests629 {
    static void sounds() throws Exception {
       String[] keys = {"tree_fall", "tree_crash", "tree_creak", "leaf_rustle", "wind_gust",
          "cave_drip", "cave_wind", "cave_rumble", "geode_chime", "stone_crumble"};
-      eq(10, SoundEngine.recordedFoleyCount(), "all ten recorded WAVs were loaded");
+      eq(10, SoundEngine.recordedFoleyCount(), "all ten recorded WAVs are available to packs and the sound viewer");
       for (String key : keys) {
          check(SoundEngine.isRecordedFoley(key), key + " is backed by a real recording");
          SoundEngine.Sample s = SoundEngine.getSample(key);
@@ -202,15 +202,14 @@ final class Tests629 {
          check(new File("res/sounds/foley/" + key + ".wav").isFile(), key + ".wav is shipped");
       }
       String g = src("src/bc/Game.java");
-      check(g.contains("\"wind_gust\""), "cave ambience also plays real wind gusts");
       check(g.contains("case \"sounds\":") && g.contains("/sounds"), "a /sounds command reports and auditions the recordings");
       String b = src("tools/build.py");
       check(b.contains("def foley_files()"), "the release ships loose editable WAVs");
    }
 
    static void wiring() throws Exception {
-      eq("6.39", Game.VERSION_STR, "the game version is 6.37");
-      eq("6.39", src("ci/release-trigger.txt").trim(), "the release workflow publishes 6.37");
+      eq("6.40", Game.VERSION_STR, "the game version is 6.37");
+      eq("6.40", src("ci/release-trigger.txt").trim(), "the release workflow publishes 6.37");
       check(src("README.md").contains("V6.29"), "README describes V6.29");
       check(src("package/README.txt").contains("WHAT'S NEW IN V6.29"), "the packaged readme describes V6.29");
       check(new File("docs/releases/v6.29.md").isFile(), "V6.29 release notes exist");

@@ -8,18 +8,17 @@ import java.io.File;
 import java.nio.file.Files;
 import java.util.Properties;
 
-/** V6.38 climate and classic Screens restoration regression coverage. */
+/** V6.38 climate plus V6.40 wind-removal regression coverage. */
 final class Tests638 {
    private Tests638() {
    }
 
    static void run() {
       test("6.38: seasons cycle and blend on the world clock", Tests638::seasons);
-      test("6.38: local wind is seed-stable, spatial and tunable", Tests638::wind);
       test("6.38: climate settings survive world save/load", Tests638::persistence);
       test("6.38: islands are selectable, chunk-sized and surrounded by ocean", Tests638::islands);
-      test("6.38: only extreme exposed wind nudges the player", Tests638::windMovement);
-      test("6.38: foliage sway and dry-air wind streaks use local wind", Tests638::windVisuals);
+      test("6.40: new worlds get deterministic mountain ranges, plateaus, canyons and volcanoes", Tests638::landforms);
+      test("6.40: standalone world wind, HUD and render effects are removed", Tests638::windRemoved);
       test("6.38: classic menus, climate controls and release wiring", Tests638::wiring);
    }
 
@@ -35,33 +34,16 @@ final class Tests638 {
       check(Seasons.label(0L, 8).startsWith("Spring"), "the HUD can label the current season");
    }
 
-   static void wind() {
-      Wind a = new Wind(91234L, 1.0F);
-      Wind b = new Wind(91234L, 1.0F);
-      a.update(2400L);
-      b.update(2400L);
-      eq(a.x, b.x, "identical seeds and ticks have identical base wind");
-      double[] p = a.at(0.0, 70.0, 0.0);
-      double[] q = a.at(800.0, 70.0, -640.0);
-      check(Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) > 0.01, "the local field varies by position");
-      a.scale = 0.0F;
-      a.update(2400L);
-      eq(0.0, a.speed, "calm disables wind");
-   }
-
    static void persistence() {
       WorldSettings source = new WorldSettings();
       source.seasons = false;
       source.seasonDays = 16;
-      source.windLevel = 2;
       Properties saved = new Properties();
       source.save(saved);
       WorldSettings loaded = WorldSettings.load(saved);
       check(!loaded.seasons, "season switch is saved");
       eq(16, loaded.seasonDays, "season length is saved");
-      eq(2, loaded.windLevel, "wind strength is saved");
       WorldSettings copied = source.copy();
-      eq(source.windLevel, copied.windLevel, "world copies retain climate settings");
    }
 
    static void islands() {
@@ -83,27 +65,63 @@ final class Tests638 {
       }
    }
 
-   static void windMovement() {
-      eq(0.0F, BodyTemp.windPush(9.0F, 12.0F, 1.0F), "normal wind does not move the player");
-      eq(0.0F, BodyTemp.windPush(9.0F, 18.0F, 1.0F), "movement threshold starts above 18 m/s");
-      check(BodyTemp.windPush(9.0F, 25.0F, 1.0F) > 0.0F, "only extreme gusts can move an exposed player");
-      eq(0.0F, BodyTemp.windPush(9.0F, 25.0F, 0.0F), "shelter blocks wind movement");
+   static void landforms() {
+      WorldSettings legacy = new WorldSettings();
+      legacy.terrainVer = 3;
+      WorldSettings fresh = legacy.copy();
+      fresh.terrainVer = 4;
+      TerraGen oldGen = new TerraGen(20261107L, legacy);
+      TerraGen newGen = new TerraGen(20261107L, fresh);
+      TerraGen sameGen = new TerraGen(20261107L, fresh.copy());
+      int changed = 0, ranges = 0, plateaus = 0, canyons = 0;
+      boolean repeatable = true;
+      TerraGen.Cl a = new TerraGen.Cl(), b = new TerraGen.Cl(), c = new TerraGen.Cl();
+      for (int x = -4000; x <= 4000; x += 160) for (int z = -4000; z <= 4000; z += 160) {
+         oldGen.sample(x, z, a);
+         newGen.sample(x, z, b);
+         sameGen.sample(x, z, c);
+         if (a.h != b.h) changed++;
+         if (b.range > 0.15) ranges++;
+         if (b.plateau > 0.15) plateaus++;
+         if (b.canyon > 0.15) canyons++;
+         repeatable &= b.h == c.h;
+      }
+      check(repeatable, "same seed/version gives the same landform height");
+      check(changed > 20, "the V6.40 surface differs from the previous terrain version at many columns");
+      check(ranges > 10 && plateaus > 10 && canyons > 3,
+         "mountain ranges, broad plateaus and incised canyons occur across the sampled region");
+      java.util.Random random = new java.util.Random(639L);
+      boolean peak = false, caldera = false;
+      for (int i = 0; i < 12000 && !(peak && caldera); i++) {
+         int x = random.nextInt(30000) - 15000, z = random.nextInt(30000) - 15000;
+         double v = newGen.volcanoProfile(x, z);
+         peak |= v > 10.0;
+         caldera |= v < -1.0;
+      }
+      check(peak && caldera, "deterministic volcanic cones and caldera bowls are present");
    }
 
-   static void windVisuals() throws Exception {
+   static void windRemoved() throws Exception {
+      String world = new String(Files.readAllBytes(new File("src/bc/World.java").toPath()), "UTF-8");
+      check(!world.contains("public final Wind wind") && !world.contains("new Wind("),
+         "worlds no longer create a wind field");
+      String body = new String(Files.readAllBytes(new File("src/bc/BodyTemp.java").toPath()), "UTF-8");
+      check(!body.contains("windPush") && !body.contains("wind chill"),
+         "wind chill and player push are removed");
       String shader = new String(Files.readAllBytes(new File("src/bc/ShaderSrc.java").toPath()), "UTF-8");
-      check(shader.contains("wind.x * (0.016 + 0.018*gust)") && shader.contains("wind.x * (0.018 + 0.022*gust)"),
-         "leaf and plant sway follows gust strength");
+      check(!shader.contains("uniform vec3 wind") && !shader.contains("wind.x"),
+         "foliage has no directional wind sway");
       String fx = new String(Files.readAllBytes(new File("src/bc/WeatherFx.java").toPath()), "UTF-8");
-      check(fx.contains("void drawWindStreaks(float partial)") && fx.contains("this.drawWindStreaks(partial)"),
-         "wind streaks are drawn even when rain is suppressed");
-      String renderer = new String(Files.readAllBytes(new File("src/bc/Renderer.java").toPath()), "UTF-8");
-      check(renderer.contains("this.sh.setWind("), "the renderer passes its local wind vector to the foliage shader");
+      check(!fx.contains("drawWindStreaks") && !fx.contains("windShear") && !fx.contains("topShiftX"),
+         "weather renders without wind streaks or slanted rain");
+      String screens = new String(Files.readAllBytes(new File("src/bc/Screens.java").toPath()), "UTF-8");
+      check(!screens.contains("Wind Strength") && !screens.contains("Wind: "),
+         "wind settings are removed from the UI");
    }
 
    static void wiring() throws Exception {
-      eq("6.39", Game.VERSION_STR, "game version");
-      eq("6.39", new String(Files.readAllBytes(new File("ci/release-trigger.txt").toPath()), "UTF-8").trim(), "release trigger");
+      eq("6.40", Game.VERSION_STR, "game version");
+      eq("6.40", new String(Files.readAllBytes(new File("ci/release-trigger.txt").toPath()), "UTF-8").trim(), "release trigger");
       String game = new String(Files.readAllBytes(new File("src/bc/Game.java").toPath()), "UTF-8");
       for (String name : new String[]{"title", "worlds", "multiplayer", "newWorld", "options", "pause"}) {
          check(game.contains("Screens." + name + "(this)"), "classic UI route for " + name);

@@ -147,7 +147,7 @@ so old lines still load).
 `Weather.java` is the model, `WeatherFx.java` everything that draws it, `Shaders`/`ShaderSrc.CLOUD_FS` the raymarched clouds.
 
 * **The weather is a field over the map, not a global state**: `Weather.Snap.s(x, z)` = `0.62 * mapA + 0.38 * mapB + climate (+ forcing, storm cells)`,
-  where the two tileable noise maps (`Weather.MAP_A` period 9000 blocks, `MAP_B` 4500) drift with the wind at slightly different speeds. Thresholds
+  where the two tileable noise maps (`Weather.MAP_A` period 9000 blocks, `MAP_B` 4500) advect independently at slightly different speeds. Thresholds
   (`C0..T1`, quantiles of the field, so ~30 % clear, ~16 % rain, ~6 % thunder) turn `s` into cloud cover, rain and a thunderstorm; `core` is the height
   of the thunderhead. A `Snap` is immutable (thread-safe); the mesher thread and the GPU use the same numbers as the game rules.
 * **CPU == GPU**: the maps are uploaded as a texture (`Shaders.makeWeatherNoise`), the CPU samples the same bytes with the same bilinear/repeat maths,

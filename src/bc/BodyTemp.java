@@ -1,6 +1,6 @@
 package bc;
 
-/** Player-specific air temperature, wind chill, wetness and thermal stress. */
+/** Player-specific air temperature, wetness and thermal stress. */
 final class BodyTemp {
    float airC = 18.0F;
    float feelsC = 18.0F;
@@ -8,19 +8,15 @@ final class BodyTemp {
    float coldStress;
    float heatStress;
    float movementFactor = 1.0F;
-   float windPushX;
-   float windPushZ;
    boolean sheltered;
    String status = "Comfortable";
    private long lastSample = Long.MIN_VALUE;
    private long stressTicks;
-   private final double[] windTmp = new double[2];
 
    void reset() {
       airC = feelsC = 18.0F;
       wetness = coldStress = heatStress = 0.0F;
       movementFactor = 1.0F;
-      windPushX = windPushZ = 0.0F;
       sheltered = false;
       status = "Comfortable";
       lastSample = Long.MIN_VALUE;
@@ -56,7 +52,7 @@ final class BodyTemp {
       }
       if (this.coldStress > 0.25F) this.status = "Cold - seek shelter or warmth";
       else if (this.heatStress > 0.25F) this.status = "Overheated - find shade or water";
-      else if (this.wetness > 0.65F) this.status = "Wet - wind chill increased";
+      else if (this.wetness > 0.65F) this.status = "Wet - cooling faster";
       else this.status = this.sheltered ? "Sheltered" : "Comfortable";
    }
 
@@ -94,7 +90,7 @@ final class BodyTemp {
       float rain = w.weather.snapAt(0.0F).rain(x, z);
       float wetTarget = !roof && rain > 0.20F ? Math.min(1.0F, rain * 1.3F) : 0.0F;
       this.wetness += (wetTarget - this.wetness) * (wetTarget > this.wetness ? 0.025F : 0.004F);
-      float dampCooling = this.wetness * (1.4F + 2.8F * (float)w.wind.speed / 10.0F);
+      float dampCooling = this.wetness * 2.4F;
       if (p.inWater || p.eyeInWater) {
          base -= 8.0F;
          this.wetness = Math.max(this.wetness, 0.8F);
@@ -103,26 +99,8 @@ final class BodyTemp {
       if (nearHeat(w, x, y, z)) base += 4.0F;
       this.airC = base;
 
-      double[] local = w.wind.at(p.x, p.y, p.z, this.windTmp);
-      float kmh = (float)(Math.sqrt(local[0] * local[0] + local[1] * local[1]) * 3.6);
-      // Breezes affect wind chill and scenery, not player movement. Only exposed players in near-hurricane gusts get a small nudge.
-      float exposure = roof ? 0.0F : 1.0F;
-      float speed = kmh / 3.6F;
-      this.windPushX = windPush((float)local[0], speed, exposure);
-      this.windPushZ = windPush((float)local[1], speed, exposure);
-      float chill = base;
-      if (!roof && base <= 10.0F && kmh > 4.8F) {
-         double v16 = Math.pow(kmh, 0.16);
-         chill = (float)(13.12 + 0.6215 * base - 11.37 * v16 + 0.3965 * base * v16);
-      }
-      this.feelsC = chill - dampCooling;
-   }
-
-   /** Wind starts affecting horizontal motion only above 18 m/s (~65 km/h), reaching full strength at 25 m/s. */
-   static float windPush(float component, float speed, float exposure) {
-      if (speed <= 18.0F || exposure <= 0.0F) return 0.0F;
-      float strength = clamp((speed - 18.0F) / 7.0F, 0.0F, 1.0F);
-      return component * 0.00030F * strength * clamp(exposure, 0.0F, 1.0F);
+      // Temperature and moisture determine thermal comfort; there is no wind-chill or push mechanic.
+      this.feelsC = base - dampCooling;
    }
 
    private static float biomeBias(int biome) {

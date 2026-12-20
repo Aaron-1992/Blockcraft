@@ -1,4 +1,4 @@
-BLOCKCRAFT V6.39  -  an original voxel sandbox   (EDITION V6.39)
+BLOCKCRAFT V6.40  -  an original voxel sandbox   (EDITION V6.40)
 ==========================================================================
 Run Blockcraft.exe (Windows 64-bit). Java is bundled in the "jre" folder - nothing to install.
 Needs a GPU/driver with OpenGL 2.1+. The built-in shader pack needs OpenGL 3.0+ (falls back to
@@ -9,12 +9,32 @@ If it does not start, run Blockcraft-debug.bat and look at the messages, or open
 This is NOT Minecraft and contains no Mojang code or assets: all textures, the world
 generator and the physics are written from scratch.
 
-V6.39 renders all block atlas materials at 16x16 pixels per tile. Detailed material
+V6.39 introduced all block atlas materials at 16x16 pixels per tile. Detailed material
 palettes are reduced tile-by-tile into crisp, realistic pixel clusters. Chunk request
 scans avoid a duplicate set lookup, and section visibility reuses cached camera-chunk
 coordinates. The classic menus, climate, island worlds and deep terrain remain.
 
+WHAT'S NEW IN V6.40 - WIND-FREE CLIMATE, NEW LANDFORMS AND UTILITY ART
+
+  * WIND-FREE CLIMATE. The standalone local-wind feature has been removed:
+    no wind setting, HUD readout, wind chill or player push. Rain/snow
+    curtains fall straight and foliage has no directional wind sway. Regional
+    weather still evolves independently over time.
+
+  * VARIED NEW-WORLD TERRAIN. New worlds use terrain version 4 with broad
+    mountain ranges, stepped plateaus, incised canyons and sparse volcanic
+    cones/caldera bowls. Existing worlds keep their saved terrain version.
+
+  * FRESH UTILITY-BLOCK ART. Crafting tables, furnaces, chests and bookshelves
+    have new 16x16 pixel art; lit furnace frames still animate. PNG/ZIP
+    texture packs continue to override the built-in tiles normally.
+
+
 WHAT'S NEW IN V6.38 - CLASSIC MENUS, SEASONS AND LOCAL CLIMATE
+
+  Note: V6.40 supersedes the local-wind controls and effects described in
+  this historical V6.38 section. Seasons, ambient temperature, islands and
+  the classic menus remain.
 
   * CLASSIC SCREENS ARE BACK. The title, world list, Create New World,
     options and pause flow use the classic Screens UI again, with more

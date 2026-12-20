@@ -1008,6 +1008,7 @@ public final class Tex {
       }
 
       TexExtra.blocks();
+      if (!classic) TexFresh16.install(atlasPixels);
       Aquatic.initPixels();KineticArt.low();
       ResourcePacks.applyPostProcess(atlasPixels);
    Tilesheet.applyLow(atlasPixels);
@@ -1070,7 +1071,7 @@ public final class Tex {
          int b = a + 1 & 15;
          boolean mips = animatedMips && (step & 3) == 0;
          GL11.glBindTexture(3553, atlas);
-         if(TexPixel32.enabled())upload(tx(40),ty(40),TexUtility32.furnace(true,a),mips);
+         if (TexPixel32.enabled()) upload(tx(40), ty(40), TexFresh16.frame16(40, a), mips);
          upload(tx(23), ty(23), blendFrames(waterFrames[a], waterFrames[b], mix), mips);
          upload(tx(24), ty(24), blendFrames(lavaFrames[a], lavaFrames[b], mix), mips);
          upload(tx(235), ty(235), blendFrames(TexArt37.fireFrames[a], TexArt37.fireFrames[b], mix), mips);
@@ -1082,8 +1083,8 @@ public final class Tex {
    static int[] animationPixels(int tile, int[] pixels, float phase, int size) {
       int[] custom = ResourcePacks.overridePixels(tile, (int)phase, size);
       if (custom != null) return custom;
+      if (tile == 40) return size == 16 ? TexFresh16.frame16(40, (int)phase) : TexFresh16.frame32(40, (int)phase);
       if (size != TexPixel32.SIZE) return pixels;
-      if (tile == 40) return TexUtility32.furnace(true, (int)phase);
       return TexRemaining32.animated(tile) ? TexRemaining32.frame(tile, phase) : TexPixel32.tile(tile, pixels, true);
    }
 

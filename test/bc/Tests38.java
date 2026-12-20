@@ -84,7 +84,7 @@ final class Tests38 {
          check(fs > 0.01 && fs < 0.12, "thunderstorms over " + (int)(fs * 100) + "% of the map");
          check(overcast > rain, "more overcast than rainy");
       });
-      test("weather field: deterministic per seed, different seeds differ, drifts with the wind, evolves over time", () -> {
+      test("weather field: deterministic per seed, different seeds differ, layers advect independently over time", () -> {
          Weather a = fresh(5);
          Weather b = fresh(5);
          Weather c = fresh(6);
@@ -102,7 +102,7 @@ final class Tests38 {
             }
          }
          check(diff > 150, "another seed gives another sky (" + diff + "/200 differ)");
-         // wind: layer A moves 3..9 blocks per second on average
+         // weather layer A advects 3..9 blocks per second
          double ts = 1000;
          Weather.Snap s1 = a.snap(ts);
          Weather.Snap s2 = a.snap(ts + 120);
@@ -110,8 +110,8 @@ final class Tests38 {
          double dz = s2.oaz - s1.oaz;
          double speed = Math.sqrt(dx * dx + dz * dz) / 120.0;
          check(speed > 2.0 && speed < 9.0, "the pattern drifts at " + speed + " blocks/s");
-         double wl = Math.sqrt(s1.windX * s1.windX + s1.windZ * s1.windZ);
-         check(wl > 1.0 && wl < 12.0, "wind speed " + wl);
+         double wl = Math.sqrt(s1.flowX * s1.flowX + s1.flowZ * s1.flowZ);
+         check(wl > 1.0 && wl < 12.0, "weather layer flow speed " + wl);
          // a storm that is here now is somewhere else later, and the field is not just a translation (layers move apart)
          int moved = 0;
          for (int i = 0; i < 100; i++) {

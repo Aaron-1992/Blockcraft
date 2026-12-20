@@ -109,8 +109,6 @@ public final class World {
    public boolean inPassiveTick;
    /** Update 3.13: what the world was created with (generator type, structures). */
    public final WorldSettings settings;
-   /** V6.38 spatially varying, deterministic wind field. */
-   public final Wind wind;
    private int seasonIndex = -1;
 
    public World(long var1, File var3) {
@@ -127,7 +125,6 @@ public final class World {
       this.seed = var1;
       this.dim = dimension;
       this.settings = st == null ? WorldSettings.classic() : st;
-      this.wind = new Wind(var1, this.settings.windLevel);
       Seasons.publish(this.dayTime, this.settings.seasonDays, this.settings.seasons && dimension == Dim.OVERWORLD);
       this.gen = Dim.makeGen(dimension, var1, this.settings);
       this.weather = new Weather(this);
@@ -1340,8 +1337,6 @@ public final class World {
          this.dayTime++; // (-Dbc.frozen=1, a test hook: the sun stands still, so that two pictures of one scene are one picture)
       }
 
-      this.wind.scale = this.settings.windLevel;
-      this.wind.update(this.tickCount);
       if (this.dim == Dim.OVERWORLD) {
          Seasons.publish(this.dayTime, this.settings.seasonDays, this.settings.seasons);
          int nextSeason = Seasons.index(this.dayTime, this.settings.seasonDays);
