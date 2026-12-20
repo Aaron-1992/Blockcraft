@@ -382,7 +382,9 @@ public final class World {
                continue;
             }
             long reqKey = key(var17, var18);
-            if (!this.chunks.containsKey(reqKey) && !this.requested.contains(reqKey)) {
+            // requestChunk performs the atomic requested.add itself. Avoid a second
+            // concurrent-set lookup for every coordinate in the expanding load ring.
+            if (!this.chunks.containsKey(reqKey)) {
                this.requestChunk(var17, var18);
                if (++var12 + var7 >= var8) {
                   break;

@@ -142,7 +142,7 @@ def verify(archive, version):
                                     capture_output=True, text=True, timeout=30)
             info = properties(result.stdout.encode("utf-8"))
             expected = {"version": version, "source.sha256": receipt["source.sha256"],
-                        "default.texture.tileSize": "32" if tuple(map(int, version.split("."))) >= (6, 3) else "64",
+                        "default.texture.tileSize": "16" if tuple(map(int, version.split("."))) >= (6, 39) else ("32" if tuple(map(int, version.split("."))) >= (6, 3) else "64"),
                         "gun.firstPersonYaw": "96.0",
                         "bow.model": "pixel-sprite" if tuple(map(int, version.split("."))) >= (6, 3) else "articulated-3d"}
             if tuple(map(int, version.split("."))) >= (6, 3):

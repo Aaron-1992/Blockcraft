@@ -1,4 +1,4 @@
-BLOCKCRAFT V6.38  -  an original voxel sandbox   (EDITION V6.38)
+BLOCKCRAFT V6.39  -  an original voxel sandbox   (EDITION V6.39)
 ==========================================================================
 Run Blockcraft.exe (Windows 64-bit). Java is bundled in the "jre" folder - nothing to install.
 Needs a GPU/driver with OpenGL 2.1+. The built-in shader pack needs OpenGL 3.0+ (falls back to
@@ -8,6 +8,11 @@ If it does not start, run Blockcraft-debug.bat and look at the messages, or open
 
 This is NOT Minecraft and contains no Mojang code or assets: all textures, the world
 generator and the physics are written from scratch.
+
+V6.39 renders all block atlas materials at 16x16 pixels per tile. Detailed material
+palettes are reduced tile-by-tile into crisp, realistic pixel clusters. Chunk request
+scans avoid a duplicate set lookup, and section visibility reuses cached camera-chunk
+coordinates. The classic menus, climate, island worlds and deep terrain remain.
 
 WHAT'S NEW IN V6.38 - CLASSIC MENUS, SEASONS AND LOCAL CLIMATE
 

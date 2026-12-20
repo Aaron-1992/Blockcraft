@@ -279,10 +279,27 @@ public final class Renderer {
       return dx * dx + dz * dz <= 2; // one-chunk square, including diagonal neighbors
    }
 
+   private double meshChunkCamX = Double.NaN, meshChunkCamZ = Double.NaN;
+   private int meshChunkX, meshChunkZ;
+
+   /** Cache the floored camera chunk: meshCandidate is queried once per section, so
+    * recomputing two floating-point floors for every section was needless frame work. */
+   private void refreshMeshCameraChunk() {
+      if (Double.compare(this.camX, this.meshChunkCamX) != 0) {
+         this.meshChunkX = (int)Math.floor(this.camX) >> 4;
+         this.meshChunkCamX = this.camX;
+      }
+      if (Double.compare(this.camZ, this.meshChunkCamZ) != 0) {
+         this.meshChunkZ = (int)Math.floor(this.camZ) >> 4;
+         this.meshChunkCamZ = this.camZ;
+      }
+   }
+
    /** A dirty section is worth building when the current view can reach it; keep one neighboring chunk warm for quick turns. */
    boolean meshCandidate(World world, Chunk chunk, int sy) {
-      int camCx = (int)Math.floor(this.camX) >> 4;
-      int camCz = (int)Math.floor(this.camZ) >> 4;
+      this.refreshMeshCameraChunk();
+      int camCx = this.meshChunkX;
+      int camCz = this.meshChunkZ;
       int dx = chunk.cx - camCx;
       int dz = chunk.cz - camCz;
       if (inWarmMeshRing(dx, dz)) {

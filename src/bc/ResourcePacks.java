@@ -120,13 +120,13 @@ public final class ResourcePacks {
       packs.clear();
       packs.add(new Pack(
          ID_DEFAULT,
-         "Natural Pixel 32 (Default)",
-         "32x32 crisp pixel art, natural materials, no texture blur",
+         "Natural Pixel 16 (Default)",
+         "16x16 realistic pixel textures, detailed natural materials",
          true,
          false,
          null,
          0xFF2E7D32,
-         "32px"
+         "16px"
       ));
       packs.add(new Pack(
          ID_V59_RELIEF,

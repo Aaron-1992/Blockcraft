@@ -881,16 +881,17 @@ public final class Tex {
       }
    }
 
-   /** Reallocate on pack switches as default is 32px, classic/custom packs remain 16px. */
+   /** The world atlas is consistently 16x16 per material. The native material painters
+    * are reduced tile-by-tile before upload, keeping atlas UVs, memory and mip work low. */
    private static void uploadAtlas() {
-      renderTileSize = TexPixel32.enabled() ? TexPixel32.SIZE : 16;
-      renderMaxLevel = renderTileSize == TexPixel32.SIZE ? 4 : 3;
-      int[] pixels = renderTileSize == TexPixel32.SIZE ? TexPixel32.atlas(atlasPixels) : atlasPixels;
-      // V6.25: overlay only the cells the player actually changed in tilesheet.png.
-      if (renderTileSize == TexPixel32.SIZE) Tilesheet.apply(pixels);
+      renderTileSize = 16;
+      renderMaxLevel = 3;
+      int[] pixels = TexPixel32.enabled() ? TexPixel32.atlas16(atlasPixels) : atlasPixels;
+      // Keep player tile edits in sync with the CPU atlas and its 16px GPU representation.
+      Tilesheet.applyLow(pixels);
       int width = COLS * renderTileSize;
       GL11.glBindTexture(3553, atlas);
-      // Nearest sampling preserves the 32px palette and never blurs adjacent atlas cells.
+      // Nearest sampling preserves the 16px runtime palette and never blurs adjacent atlas cells.
       GL11.glTexParameteri(3553, 10240, 9728);
       GL11.glTexParameteri(3553, 10241, 9986);
       GL11.glTexParameteri(3553, 10242, 33071);

@@ -161,8 +161,8 @@ final class Tests637 {
 
    // ------------------------------------------------------------------ wiring
    static void wiring() throws Exception {
-      eq("6.38", Game.VERSION_STR, "the game version is 6.37");
-      eq("6.38", src("ci/release-trigger.txt").trim(), "the release workflow publishes 6.37");
+      eq("6.39", Game.VERSION_STR, "the game version is 6.37");
+      eq("6.39", src("ci/release-trigger.txt").trim(), "the release workflow publishes 6.37");
       check(src("README.md").contains("V6.38"), "README describes V6.38");
       check(src("package/README.txt").contains("WHAT'S NEW IN V6.38"), "the packaged readme describes V6.38");
       check(new File("docs/releases/v6.38.md").isFile(), "V6.38 release notes exist");

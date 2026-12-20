@@ -3,9 +3,9 @@
 An original Minecraft-Java-1.12-style voxel sandbox for Windows (Java 21 + LWJGL/OpenGL).
 In Creative, type `/computer` to build the physical 4-bit example machine. Right-click its orange clock to Run/Stop; empty-hand sneak/right-click to Step. [Computer guide](package/Computer-guide.txt).
 
-Current source version: **V6.38 — classic Screens UI, four seasons, local climate and Small/Medium/Big Island world types**, ported onto V6.37 while preserving its deep-world rendering and cloud-height fixes. The Create New World live map preview and numeric settings remain. [V6.38 release notes](docs/releases/v6.38.md). This is an original voxel sandbox; no Mojang code or assets are included.
+Current source version: **V6.39 — native 16×16 realistic pixel textures and leaner chunk/section scheduling**, based on V6.38. The established classic UI, climate, islands and deep-world rendering remain. [V6.39 release notes](docs/releases/v6.39.md). This is an original voxel sandbox; no Mojang code or assets are included.
 
-V6.38 routes the title, world list, world creation, options and pause flow through the classic `Screens.java` UI instead of the later rejected menu redraws. New worlds can enable seasons, select wind strength, or choose finite 256-, 512- and 1028-chunk island worlds. The climate HUD reports season, temperature and local wind; ordinary wind no longer pushes players, while wind streaks and foliage sway make the breeze visible. V6.37's lifted clouds/weather and 24-section deep-world rendering are retained. No real-GPU/Windows playtest is claimed.
+V6.39 renders the full block atlas at 16×16 pixels per tile, with detailed material palettes reduced tile-by-tile to retain crisp realistic pixel clusters. Chunk request-ring scans avoid duplicate concurrent-set lookups, and mesh visibility checks cache the camera chunk rather than flooring its position for every section. These target concrete repeated work without changing world behavior. No unsupported frame-rate percentage or real-GPU/Windows playtest is claimed.
 
 **V6.36 threw the V6.35 "Atlas" UI away.** Every menu was an ordinary centred panel with a plain title, and settings printed every value.
 

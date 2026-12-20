@@ -102,8 +102,8 @@ final class Tests638 {
    }
 
    static void wiring() throws Exception {
-      eq("6.38", Game.VERSION_STR, "game version");
-      eq("6.38", new String(Files.readAllBytes(new File("ci/release-trigger.txt").toPath()), "UTF-8").trim(), "release trigger");
+      eq("6.39", Game.VERSION_STR, "game version");
+      eq("6.39", new String(Files.readAllBytes(new File("ci/release-trigger.txt").toPath()), "UTF-8").trim(), "release trigger");
       String game = new String(Files.readAllBytes(new File("src/bc/Game.java").toPath()), "UTF-8");
       for (String name : new String[]{"title", "worlds", "multiplayer", "newWorld", "options", "pause"}) {
          check(game.contains("Screens." + name + "(this)"), "classic UI route for " + name);

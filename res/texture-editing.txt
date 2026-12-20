@@ -74,7 +74,7 @@ PIXEL RULES AND SAFETY
 - To start another pack, rename/copy MyTextures to another unique folder and
   edit its name in pack.properties. Run Edit-textures.bat to create a fresh
   MyTextures only after the original is safely renamed/backed up.
-- Select Natural Pixel 32 (Default) to switch back at any time.
+- Select Natural Pixel 16 (Default) to switch back at any time.
 
 ADVANCED / SHARING
 Java CLI (also Linux/macOS with Java 21):

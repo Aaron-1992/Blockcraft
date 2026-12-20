@@ -204,6 +204,7 @@ final class TexPixel32 {
       return out;
    }
 
+   /** Full-resolution painter atlas retained for the in-game texture editor/export path. */
    static int[] atlas(int[] source) {
       int width = SIZE * Tex.COLS;
       int[] out = new int[width * width];
@@ -214,6 +215,34 @@ final class TexPixel32 {
          int[] high = tile(t, low, anim);
          if (t == Items.tile[Items.BOW]) high = BowSprite.renderPixels(0, false);
          for (int y = 0; y < SIZE; y++) System.arraycopy(high, y * SIZE, out, ((t / Tex.COLS) * SIZE + y) * width + (t % Tex.COLS) * SIZE, SIZE);
+      }
+      return out;
+   }
+
+   /** Builds the full-resolution painter atlas, then packs every material into the game's
+    * 16x16-per-tile runtime atlas. A 2x2 box reduction preserves colour while producing
+    * deliberate, crisp pixel clusters instead of rendering a 32px atlas. */
+   static int[] atlas16(int[] source) {
+      final int width = 16 * Tex.COLS;
+      int[] out = new int[width * width];
+      for (int t = 0; t < Tex.COLS * Tex.COLS; t++) {
+         int[] low = new int[256];
+         for (int y = 0; y < 16; y++) System.arraycopy(source, (Tex.ty(t) + y) * Tex.PX + Tex.tx(t), low, y * 16, 16);
+         boolean anim = t == Tex.WATER || t == Tex.LAVA || t == 235 || t == TexArt312.PORTAL;
+         int[] high = tile(t, low, anim);
+         if (t == Items.tile[Items.BOW]) high = BowSprite.renderPixels(0, false);
+         int ox = (t % Tex.COLS) * 16, oy = (t / Tex.COLS) * 16;
+         for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
+            int a = high[(y * 2) * SIZE + x * 2];
+            int b = high[(y * 2) * SIZE + x * 2 + 1];
+            int c = high[(y * 2 + 1) * SIZE + x * 2];
+            int d = high[(y * 2 + 1) * SIZE + x * 2 + 1];
+            int alpha = ((a >>> 24) + (b >>> 24) + (c >>> 24) + (d >>> 24) + 2) >> 2;
+            int r = ((a >> 16 & 255) + (b >> 16 & 255) + (c >> 16 & 255) + (d >> 16 & 255) + 2) >> 2;
+            int g = ((a >> 8 & 255) + (b >> 8 & 255) + (c >> 8 & 255) + (d >> 8 & 255) + 2) >> 2;
+            int bl = ((a & 255) + (b & 255) + (c & 255) + (d & 255) + 2) >> 2;
+            out[(oy + y) * width + ox + x] = alpha << 24 | r << 16 | g << 8 | bl;
+         }
       }
       return out;
    }
