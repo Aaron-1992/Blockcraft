@@ -349,7 +349,7 @@ def main():
         # Add classes.dex and font.bin asset into unaligned_apk
         with zipfile.ZipFile(unaligned_apk, "a") as zf:
             zf.write(os.path.join(dex_dir, "classes.dex"), "classes.dex", compress_type=zipfile.ZIP_DEFLATED)
-            font_bin = os.path.join(ROOT, "res", "font.bin")
+            font_bin = os.path.join(PE_DIR, "font.bin")
             if os.path.exists(font_bin):
                 zf.write(font_bin, "assets/font.bin", compress_type=zipfile.ZIP_STORED)
 

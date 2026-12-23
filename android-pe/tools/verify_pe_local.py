@@ -15,6 +15,20 @@ import sys
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 PE_SRC = os.path.join(ROOT, "android-pe", "src")
 
+
+def java_toolchain():
+    """(kind, paths, java binary): the JDK on PATH, else the small ECJ + JRE set that bootstrap.py downloads."""
+    import json
+    import shutil
+    if shutil.which("javac") and shutil.which("java"):
+        return "javac", None, "java"
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import bootstrap
+    bootstrap.main()
+    with open(os.path.join(bootstrap.TC, "toolchain.json")) as f:
+        tc = json.load(f)
+    return "ecj", tc, tc["java"]
+
 STUBS = {
     "android/os/Build.java": """
 package android.os;
@@ -31,7 +45,7 @@ package android.content.res;
 import java.io.*;
 public class AssetManager {
    private final File root;
-   public AssetManager() { this(new File("res")); }
+   public AssetManager() { this(new File("android-pe")); }
    public AssetManager(File root) { this.root = root; }
    public InputStream open(String path) throws IOException {
       return new FileInputStream(new File(root, path));
@@ -993,10 +1007,7 @@ def main():
                 if fn.endswith(".java"):
                     java_files.append(os.path.join(root, fn))
 
-        sys.path.insert(0, os.path.join(ROOT, "tools"))
-        import build as bc_build
-        kind, tc = bc_build.toolchain()
-        java_bin = bc_build.java_exe()
+        kind, tc, java_bin = java_toolchain()
         if kind == "javac":
             cmd = ["javac", "--release", "8", "-encoding", "UTF-8", "-d", classes_dir] + java_files
         else:

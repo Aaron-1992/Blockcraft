@@ -1,0 +1,39 @@
+// The three texture arrays (labPBR 1.3, see docs/TEXTURES.md) and how pictures vary from block to block.
+layout(binding = 0) uniform sampler2DArray tColour;
+layout(binding = 1) uniform sampler2DArray tNormal;
+layout(binding = 2) uniform sampler2DArray tSpecular;
+
+struct Picture { vec2 uv, dx, dy; mat2 turn; };   // turn: from the picture's axes back to the surface's
+
+// Merged quads run over many blocks: find the block, and turn or mirror its picture so that no pattern shows.
+Picture pictureAt(vec2 uv, uint style, vec3 world, vec3 normal) {
+    Picture p;
+    p.dx = dFdx(uv);
+    p.dy = dFdy(uv);
+    p.turn = mat2(1.0);
+    vec2 f = fract(uv);
+    uint vary = style >> 21 & 3u;
+    if (vary != 0u) {
+        uint h = hash(uvec3(ivec3(floor(world - normal * 0.01))));
+        mat2 m = mat2(1.0);
+        if ((h & 1u) != 0u) m[0].x = -1.0;
+        if (vary == 2u) {
+            if ((h & 2u) != 0u) m = mat2(m[0].y, m[0].x, m[1].y, m[1].x);
+            if ((h & 4u) != 0u) m = mat2(m[0].x, -m[0].y, m[1].x, -m[1].y);
+        }
+        f = m * (f - 0.5) + 0.5;
+        p.dx = m * p.dx;
+        p.dy = m * p.dy;
+        p.turn = transpose(m);
+    }
+    p.uv = f;
+    return p;
+}
+// Close up a texel is a crisp square whose edge is one pixel wide; from afar this is ordinary filtering.
+vec4 read(sampler2DArray t, Picture p, uint layer) {
+    vec2 at = p.uv * 16.0, seam = floor(at + 0.5), wide = clamp(max(abs(p.dx), abs(p.dy)) * 16.0, 1e-4, 1.0);
+    at = clamp(seam + clamp((at - seam) / wide, -0.5, 0.5), 0.5, 15.5);
+    return textureGrad(t, vec3(at / 16.0, layer), p.dx, p.dy);
+}
+// Surface values contain codes for metals, which must not be blended.
+vec4 readSurface(Picture p, uint layer) { return textureGrad(tSpecular, vec3((floor(p.uv * 16.0) + 0.5) / 16.0, layer), p.dx, p.dy); }

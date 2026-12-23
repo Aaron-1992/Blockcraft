@@ -1,13 +1,17 @@
-# build output (regenerate with: python3 tools/build.py)
+# build output
 build/
+out/
+dist/
+.cache/
+CMakeUserPresets.json
+android-pe/build/
 .toolchain/
 *.class
-# editor / OS noise
+# editors and operating systems
 .idea/
 .vscode/
+.vs/
 *.iml
 .DS_Store
 Thumbs.db
 __pycache__/
-mods/mods-state.properties
-

@@ -1,10 +1,12 @@
-# Keep release files byte-for-byte (Windows .bat/.txt need CRLF; binaries must never be touched).
-package/*   -text
-*.bat       -text
-*.bin       binary
-*.jar       binary
-*.zip       binary
-*.dll       binary
-*.so        binary
-*.png       binary
-*.wav    binary
+* text=auto eol=lf
+*.bat text eol=crlf
+*.bin binary
+*.jar binary
+*.zip binary
+*.png binary
+*.jpg binary
+*.wav binary
+*.ttf binary
+*.woff binary
+# vendored code does not count towards the language statistics
+third_party/** linguist-vendored

@@ -1,0 +1,83 @@
+Every sound and every piece of music in this folder and in ../music is a recording released under CC0 1.0 (public
+domain, https://creativecommons.org/publicdomain/zero/1.0/). Credit is not required; here it is all the same.
+The files were cut, levelled and mixed by tools/sounds/make.py, which lists what became of each recording.
+
+Kenney (kenney.nl): Impact Sounds, RPG Audio, Interface Sounds
+rubberduck (opengameart.org): 100 CC0 SFX 1 and 2, 80 CC0 RPG SFX, 80 CC0 creature SFX 1 and 2, 75 CC0 breaking,
+    falling and hit SFX, 40 CC0 water, splash and slime SFX, 30 CC0 SFX loops
+MissLavs (dog growls); collected by lavender.pet and in github.com/Robj1925/free-sfx-library
+
+Music, from opengameart.org by way of github.com/zuujis-cc0:
+    title      rise-of-the-early-dawn/rise_of_the_early_dawn.mp3
+    day_1      quiet-village-collection/quiet_village/Quiet Village/04 HoliznaCC0 - Quiet Village 1.ogg
+    day_2      quiet-village-collection/quiet_village/Quiet Village/02 HoliznaCC0 - Quiet Village 3.ogg
+    day_3      quiet-village-collection/quiet_village/Quiet Village/03 HoliznaCC0 - Quiet Village 4.ogg
+    day_4      emotional-piano-0/emotional_piano_solo_0.ogg
+    night_1    crickets-general-calm-ambient-music/crickets_3.mp3
+    night_2    cathedral-in-the-forest-ambient-loop/forest_2_0.ogg
+    deep_1     drifting-0/drifting_0.ogg
+    deep_2     ambient-soundscape/ambient_soundscape_1.mp3
+
+Freesound recordings from the ESC-50 collection (github.com/karolpiczak/ESC-50), only clips marked CC0:
+    thunderstorm.wav (http://www.freesound.org/people/raoul_slayer/sounds/101296/) by raoul_slayer [CC0]
+    thunderstorm.wav (http://www.freesound.org/people/raoul_slayer/sounds/101296/) by raoul_slayer [CC0]
+    sheep pasture.wav (http://www.freesound.org/people/odilonmarcenaro/sounds/121951/) by odilonmarcenaro [CC0]
+    Foc.WAV (http://www.freesound.org/people/Everard/sounds/17808/) by Everard [CC0]
+    Foc.WAV (http://www.freesound.org/people/Everard/sounds/17808/) by Everard [CC0]
+    Pig Squealing.mp3 (http://www.freesound.org/people/TheAcidRomance/sounds/260640/) by TheAcidRomance [CC0]
+    Pig Squealing.mp3 (http://www.freesound.org/people/TheAcidRomance/sounds/260640/) by TheAcidRomance [CC0]
+    Pig Squealing.mp3 (http://www.freesound.org/people/TheAcidRomance/sounds/260640/) by TheAcidRomance [CC0]
+    Crows_01.wav (http://www.freesound.org/people/Q.K./sounds/56233/) by Q.K. [CC0]
+    Crows_02.wav (http://www.freesound.org/people/Q.K./sounds/56234/) by Q.K. [CC0]
+    emmentaler crickets.wav (http://www.freesound.org/people/Zozzy/sounds/59102/) by Zozzy [CC0]
+    crow.wav (http://www.freesound.org/people/nigelcoop/sounds/75162/) by nigelcoop [CC0]
+    Cows muing.wav (http://www.freesound.org/people/Kulanen/sounds/104877/) by Kulanen [CC0]
+    Song thrush (pevchiy drozd) (http://www.freesound.org/people/urupin/sounds/122616/) by urupin [CC0]
+    Waves in sea.wav (http://www.freesound.org/people/Ryding/sounds/125966/) by Ryding [CC0]
+    EXT RED SEA.wav (http://www.freesound.org/people/vhlam/sounds/133863/) by vhlam [CC0]
+    A pig grunting, grumbling and falling asleep (France, Limousin) (http://www.freesound.org/people/felix.blume/sounds/158746/) by felix.blume [CC0]
+    A pig grunting, grumbling and falling asleep (France, Limousin) (http://www.freesound.org/people/felix.blume/sounds/158746/) by felix.blume [CC0]
+    A pig grunting, grumbling and falling asleep (France, Limousin) (http://www.freesound.org/people/felix.blume/sounds/158746/) by felix.blume [CC0]
+    A pig grunting, grumbling and falling asleep (France, Limousin) (http://www.freesound.org/people/felix.blume/sounds/158746/) by felix.blume [CC0]
+    Sheep Herd (http://www.freesound.org/people/swiftoid/sounds/182508/) by swiftoid [CC0]
+    Sheep Herd (http://www.freesound.org/people/swiftoid/sounds/182508/) by swiftoid [CC0]
+    Birds-Crow & Song Birds.wav (http://www.freesound.org/people/Bansemer/sounds/117293/) by Bansemer [CC0]
+    Black Bird/Crow (http://www.freesound.org/people/stair/sounds/129264/) by stair [CC0]
+    20120202 Bangkok Thunderstorm (http://www.freesound.org/people/kijjaz/sounds/144891/) by kijjaz [CC0]
+    crackling_fire_021012.wav (http://www.freesound.org/people/sagetyrtle/sounds/145774/) by sagetyrtle [CC0]
+    Crickets (http://www.freesound.org/people/thedogryan420/sounds/146033/) by thedogryan420 [CC0]
+    Cow mooing in south of France (Limousin) (http://www.freesound.org/people/felix.blume/sounds/163727/) by felix.blume [CC0]
+    hen and rooster (http://www.freesound.org/people/signorvaso/sounds/171281/) by signorvaso [CC0]
+    bird chirps.wav (http://www.freesound.org/people/keweldog/sounds/181132/) by keweldog [CC0]
+    Fotsteg i p\xe5 v\xe5ta l\xf6v.wav (http://www.freesound.org/people/Ryding/sounds/94342/) by Ryding [CC0]
+    Fotsteg p\xe5 grus.wav (http://www.freesound.org/people/Ryding/sounds/94344/) by Ryding [CC0]
+    footsteps - gravel pavement.wav (http://www.freesound.org/people/soundmary/sounds/117627/) by soundmary [CC0]
+    footsteps woodland.wav (http://www.freesound.org/people/soundmary/sounds/117630/) by soundmary [CC0]
+    crow.wav (http://www.freesound.org/people/UncleSigmund/sounds/138344/) by UncleSigmund [CC0]
+    Felix Blume - Cows Mooing 1 min (http://www.freesound.org/people/qubodup/sounds/181955/) by qubodup [CC0]
+    Felix Blume - Cows Mooing 1 min (http://www.freesound.org/people/qubodup/sounds/181955/) by qubodup [CC0]
+    CFX-20130331-UK-DorsetSeaBeach02.wav (http://www.freesound.org/people/Carlvus/sounds/182613/) by Carlvus [CC0]
+    CFX-20130331-UK-DorsetSeaBeach02.wav (http://www.freesound.org/people/Carlvus/sounds/182613/) by Carlvus [CC0]
+    bird chirps4.wav (http://www.freesound.org/people/keweldog/sounds/182795/) by keweldog [CC0]
+    binaural-birds-06-05-2013.flac (http://www.freesound.org/people/dwareing/sounds/187769/) by dwareing [CC0]
+    binaural-birds-06-05-2013.flac (http://www.freesound.org/people/dwareing/sounds/187769/) by dwareing [CC0]
+    chicken_chatter.aif (http://www.freesound.org/people/jsbarrett/sounds/200330/) by jsbarrett [CC0]
+    chicken_chatter.aif (http://www.freesound.org/people/jsbarrett/sounds/200330/) by jsbarrett [CC0]
+    Cows mooing in a stockyard in St Joseph, Missouri, USA. (http://www.freesound.org/people/felix.blume/sounds/213915/) by felix.blume [CC0]
+    starlings2.wav (http://www.freesound.org/people/keweldog/sounds/223125/) by keweldog [CC0]
+    Polish hen cackling.wav (http://www.freesound.org/people/eksaa/sounds/232495/) by eksaa [CC0]
+    file0306_pond_frog_bird_3.wav (http://www.freesound.org/people/maphill/sounds/187201/) by maphill [CC0]
+    file0306_pond_frog_bird_3.wav (http://www.freesound.org/people/maphill/sounds/187201/) by maphill [CC0]
+    Sheep_in_field.aiff (http://www.freesound.org/people/zwier/sounds/200329/) by zwier [CC0]
+    Sheep_in_field.aiff (http://www.freesound.org/people/zwier/sounds/200329/) by zwier [CC0]
+    Sheep_in_field.aiff (http://www.freesound.org/people/zwier/sounds/200329/) by zwier [CC0]
+
+Freesound recordings that came with earlier versions of the game:
+    timber tree falling 1 by matt_beer (freesound.org/s/515313)
+    knakande trad 1 by Ryding (freesound.org/s/94359)
+    Forest, close up of trees rustling by Anya_Media (freesound.org/s/523389)
+    Water Dripping (Large Echo) by editor_adp (freesound.org/s/162116)
+    archi_soundscape_cavern3 by ElanHickler (freesound.org/s/38963)
+    Cinematic Deep Bass Rumble by mmasonghi (freesound.org/s/321812)
+    Crystal glass (pitch E) 2 long sustains by esoonchia (freesound.org/s/839945)
+    RockFall1b by AlanCat (freesound.org/s/381645)

@@ -91,4 +91,4 @@ jobs:
         if: always()
         run: |
           cat build/release-pe.log build/release-pe-url.txt > build/release-pe-result.txt 2>/dev/null || true
-          python3 tools/ci_annotate.py build/release-pe-result.txt "PE release result" notice
+          python3 android-pe/tools/ci_annotate.py build/release-pe-result.txt "PE release result" notice
