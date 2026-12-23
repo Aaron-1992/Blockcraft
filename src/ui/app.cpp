@@ -33,7 +33,6 @@ App::App(const StartOptions& o) : start_(o) {
         return;
     }
     gpu_ = reinterpret_cast<const char*>(glGetString(GL_RENDERER));
-    logf("Blockcraft %s on %s", kVersionName, gpu_.c_str());
     if (!known) settings_.applyPreset(Settings::guessPreset(gpu_));
     jobs_ = std::make_unique<JobSystem>();
     audio_ = std::make_unique<Audio>(*jobs_, gl::assets(), o.headless);
@@ -345,7 +344,7 @@ void App::play(float dt) {
     Input& in = window_->input;
     auto hit = [&](Action a) { return in.hit(settings_.keys[size_t(a)]); };
     if (over_ == Over::None) {
-        if (in.hit(GLFW_KEY_ESCAPE) || (!window_->focused() && !start_.headless)) { openOver(Over::Pause); in.consume(GLFW_KEY_ESCAPE); }
+        if (in.hit(GLFW_KEY_ESCAPE) || (!window_->focused() && start_.script.empty())) { openOver(Over::Pause); in.consume(GLFW_KEY_ESCAPE); }
         else if (hit(Action::Inventory)) { container_.open(s, ContainerScreen::Kind::Inventory); over_ = Over::Container; in.consume(settings_.keys[size_t(Action::Inventory)]); }
         if (hit(Action::Camera)) camera_ = (camera_ + 1) % 3;
         if (hit(Action::HideHud)) hideHud_ = !hideHud_;
@@ -401,7 +400,7 @@ void App::hear(const Scene& scene) {
 
 // Goes down a step in quality when the picture stays slow, until the player chooses one.
 void App::tune(float dt) {
-    if (!settings_.tuning || start_.headless || over_ != Over::None || settings_.preset <= 0 || settings_.preset > 3) return;
+    if (!settings_.tuning || !start_.script.empty() || over_ != Over::None || settings_.preset <= 0 || settings_.preset > 3) return;
     fine_ += dt;
     if (fine_ < 8) return;   // the first seconds are busy with loading
     slow_ += dt > 1.f / 42.f ? dt : -dt * 1.5f;

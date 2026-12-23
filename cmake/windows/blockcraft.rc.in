@@ -1,6 +1,6 @@
 #include <windows.h>
 
-1 ICON "@CMAKE_SOURCE_DIR@/cmake/windows/blockcraft.ico"
+GLFW_ICON ICON "@CMAKE_SOURCE_DIR@/cmake/windows/blockcraft.ico"
 1 RT_MANIFEST "@CMAKE_SOURCE_DIR@/cmake/windows/blockcraft.manifest"
 
 1 VERSIONINFO

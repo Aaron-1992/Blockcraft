@@ -16,76 +16,84 @@ concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          sparse-checkout: |   # the releases of the old game are large
-            .github
-            assets
-            cmake
-            src
-            tests
-            third_party
-            tools
+env:
+  PARTS: |   # the releases of the old game are large
+    .github
+    assets
+    cmake
+    src
+    tests
+    third_party
+    tools
 
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: ${{ env.PARTS }}
       - name: Tools
         run: |
           sudo apt-get update -q
           sudo apt-get install -yq ninja-build glslang-tools libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev
-          pip install --user --break-system-packages ziglang==0.17.1
-
       - name: Shaders
         run: python3 tools/check_shaders.py
-
-      - name: Linux
+      - name: Build
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGLFW_BUILD_WAYLAND=OFF
           cmake --build build
-          build/bc_tests
-
-      - name: Windows
-        run: |
-          cmake -S . -B build-windows -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=$PWD/cmake/windows-zig.cmake
-          cmake --build build-windows
-          mkdir -p package && python3 tools/package.py build-windows/Blockcraft.exe package/Blockcraft.zip
-          unzip -q package/Blockcraft.zip -d package && cp build-windows/bc_tests.exe tests/play_windows.py package/ && rm package/Blockcraft.zip
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Blockcraft-windows
-          path: package/Blockcraft
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: tests-windows
-          path: package/bc_tests.exe
+      - name: Tests
+        run: build/bc_tests
 
   windows:
-    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: ${{ env.PARTS }}
+      - name: Tools
+        run: pip install --user --break-system-packages ziglang==0.17.1 ninja
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/zig
+          key: zig-0.17.1-${{ hashFiles('cmake/**') }}
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=$PWD/cmake/windows-zig.cmake
+          cmake --build build
+          python3 tools/package.py build/Blockcraft.exe Blockcraft.zip && unzip -q Blockcraft.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Blockcraft-windows
+          path: Blockcraft
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tests-windows
+          path: |
+            build/bc_tests.exe
+            build/Blockcraft.pdb
+
+  play:
+    needs: windows
     runs-on: windows-latest
     timeout-minutes: 40
     permissions:
       contents: write   # for the pictures, see tests/play_windows.py
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
-          sparse-checkout: tests
-
-      - uses: actions/download-artifact@v4
-
-      - name: Tests
-        run: tests-windows\bc_tests.exe
-
-      - name: Play
+          sparse-checkout: |
+            tests
+            tools
+      - uses: actions/download-artifact@v8
+      - name: Test and play
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python tests/play_windows.py Blockcraft-windows pictures
-
-      - uses: actions/upload-artifact@v4
+        run: python tests/play_windows.py Blockcraft-windows tests-windows pictures
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: pictures-windows

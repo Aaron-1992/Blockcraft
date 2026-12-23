@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Plays the packed game on a Windows machine without a graphics card, as GitHub's are, and keeps the pictures.
+"""Tests and plays the packed game on a Windows machine without a graphics card, as GitHub's are, and keeps the pictures.
 
-    python tests/play_windows.py <Blockcraft folder> <folder for pictures>
+    python tests/play_windows.py <Blockcraft folder> <folder with bc_tests.exe and Blockcraft.pdb> <folder for pictures>
 
 Mesa's software OpenGL is put beside the program. The user folder gets a name in several scripts, because players have such
 names too. With GITHUB_TOKEN and GITHUB_REPOSITORY set, the pictures are also stored as loose Git objects, which the API hands
@@ -20,6 +20,7 @@ import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 TOKEN = os.environ.get("GITHUB_TOKEN")
+NOTE = 3800   # GitHub keeps about 4000 characters
 
 
 def ask(url, data=None):
@@ -30,11 +31,22 @@ def ask(url, data=None):
     return json.load(urllib.request.urlopen(request, timeout=60))
 
 
-def say(title, text, level="notice"):
-    """a note on the page of the run; GitHub keeps about 4000 characters"""
-    text = text[-3800:]
-    print(text)
-    print(f"::{level} title={title}::" + text.replace("%", "%25").replace("\r", "").replace("\n", "%0A"), flush=True)
+def say(title, text, good=True):
+    """notes on the page of the run, readable through the API where the log is not"""
+    for i in range(0, min(len(text), NOTE * 3), NOTE):
+        part = text[i:i + NOTE].replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+        print(f"::{'notice' if good else 'error'} title={title}{f' ({i // NOTE + 1})' if i else ''}::{part}", flush=True)
+
+
+def run(command, limit, **options):
+    """(what it printed, how it ended)"""
+    start = time.time()
+    try:
+        p = subprocess.run([str(c) for c in command], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=limit, **options)
+        out, end = p.stdout, f"exit code {p.returncode if p.returncode < 1 << 16 else hex(p.returncode)}"
+    except subprocess.TimeoutExpired as e:
+        out, end = e.stdout or b"", "stopped, took too long"
+    return out.decode("utf-8", "replace"), f"{end}, {time.time() - start:.0f} s"
 
 
 def add_mesa(game):
@@ -50,35 +62,47 @@ def add_mesa(game):
     return asset["name"]
 
 
-def main():
-    game, out = pathlib.Path(sys.argv[1]).resolve(), pathlib.Path(sys.argv[2]).resolve()
-    out.mkdir(parents=True, exist_ok=True)
+def test(tools):
+    out, end = run([tools / "bc_tests.exe"], 600)
+    good = end.startswith("exit code 0")
+    say("Tests on Windows", f"{end}\n{out}", good)
+    return good
+
+
+def play(game, tools, pictures):
     mesa = add_mesa(game)
     home = pathlib.Path(tempfile.mkdtemp()) / "Jörg Ω игрок 世界"
-    env = {**os.environ, "BLOCKCRAFT_HOME": str(home), "GALLIUM_DRIVER": "llvmpipe"}
-    start = time.time()
-    try:
-        run = subprocess.run([str(game / "Blockcraft.exe"), "--verbose", "--size", "960x540", "--script", str(ROOT / "tests/scripts/smoke.txt")],
-                             cwd=out, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1500)
-        end, output = f"exit code {run.returncode}", run.stdout
-    except subprocess.TimeoutExpired as e:
-        end, output = "still running after 25 minutes", e.stdout or b""
+    script = ROOT / "tests/scripts/smoke.txt"
+    out, end = run([game / "Blockcraft.exe", "--verbose", "--size", "960x540", "--script", script], 1500, cwd=pictures,
+                   env={**os.environ, "BLOCKCRAFT_HOME": str(home), "GALLIUM_DRIVER": "llvmpipe"})
     log = home / "log.txt"
-    text = log.read_text("utf-8", "replace") if log.exists() else "(no log)"
-    (out / "log.txt").write_text(text, "utf-8")
-    pictures = sorted(out.glob("*.png"))
-    good = end == "exit code 0" and len(pictures) >= 7
-    say("Played on Windows", f"{mesa}, {end}, {time.time() - start:.0f} s, {len(pictures)} pictures\n{output.decode('utf-8', 'replace')}\n--- log\n{text}", "notice" if good else "error")
+    if log.exists():
+        shutil.copy(log, pictures)
+        named = run([sys.executable, ROOT / "tools/where.py", tools / "Blockcraft.pdb", log], 60, env={**os.environ, "PYTHONIOENCODING": "utf-8"})[0]
+    else:
+        named = f"(no log)\n{out}"
+    wanted = sum(line.startswith("shot ") for line in script.read_text("utf-8").splitlines())
+    taken = sorted(pictures.glob("*.png"))
+    good = end.startswith("exit code 0") and len(taken) == wanted
+    say("Played on Windows", f"{mesa}, {end}, {len(taken)} of {wanted} pictures\n{named}", good)
     if TOKEN and os.environ.get("GITHUB_REPOSITORY"):
-        names = []
-        for p in pictures:
+        objects = f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/git/blobs"
+        lines = []
+        for p in taken:
             try:
-                blob = ask(f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/git/blobs", {"content": base64.b64encode(p.read_bytes()).decode(), "encoding": "base64"})
-                names.append(f"{p.name} {blob['sha']}")
+                lines.append(f"{p.name} {ask(objects, {'content': base64.b64encode(p.read_bytes()).decode(), 'encoding': 'base64'})['sha']}")
             except OSError as e:
-                names.append(f"{p.name}: {e}")
-        say("Pictures as Git objects", "\n".join(names))
-    return not good
+                lines.append(f"{p.name}: {e}")
+        say("Pictures as Git objects", "\n".join(lines) or "none")
+    return good
+
+
+def main():
+    if len(sys.argv) != 4:
+        sys.exit(__doc__)
+    game, tools, pictures = (pathlib.Path(a).resolve() for a in sys.argv[1:])
+    pictures.mkdir(parents=True, exist_ok=True)
+    return 0 if all([test(tools), play(game, tools, pictures)]) else 1
 
 
 if __name__ == "__main__":
