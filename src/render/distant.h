@@ -20,13 +20,16 @@ public:
     DistantTerrain(JobSystem& jobs, const Textures& textures);
     void setWorld(std::shared_ptr<const Generator> generator);
     void update(const View& view, int nearRadius, int farLimit, float detail, gl::Stream& stream, float fade);   // fade as in ChunkRenderer
-    void draw(const View& view, const World& world, const ChunkRenderer& chunks, gl::Stream& stream);
+    // `firstPiece`: from which number on the list knows our tiles.
+    void collect(const View& view, const World& world, const ChunkRenderer& chunks, size_t firstPiece, Occlusion& list, gl::Stream& stream);
+    void draw(const Occlusion& list) const;
+    size_t pieces() const { return names_; }
     float progress() const { return wanted_ ? float(present_) / float(wanted_) : 1.f; }
 
-    struct Stats { int tiles = 0, drawn = 0; uint32_t quads = 0; } stats;
+    struct Stats { int tiles = 0; uint32_t quads = 0; } stats;             // quads: in the picture, hidden ones included
 
 private:
-    struct Tile { uint32_t offset = 0; std::array<uint32_t, 7> start{}; uint32_t lastUse = 0; bool ready = false; int low = 0, high = 0; uint32_t quads() const { return start[6]; } };
+    struct Tile { uint32_t offset = 0; std::array<uint32_t, 7> start{}; uint32_t lastUse = 0, name = 0; bool ready = false; int low = 0, high = 0; uint32_t quads() const { return start[6]; } };
     struct Key {
         int level, x, z;
         bool operator==(const Key&) const = default;
@@ -56,7 +59,11 @@ private:
     gl::VertexArray layout_;
     gl::Shader shader_;
     gl::Texture mask_;
-    uint32_t maskVersion_ = ~0u, frame_ = 0;
+    uint32_t maskVersion_ = ~0u, frame_ = 0, names_ = 0;      // names: numbers given to tiles so far
+    std::vector<uint32_t> freeNames_;
+    Occlusion::Range range_;
+    GLuint placesIn_ = 0;
+    size_t placesAt_ = 0;
     int nearRadius_ = 0, farLimit_ = 0, inFlight_ = 0, wanted_ = 0, present_ = 0;
     float detail_ = 2.f;
 };

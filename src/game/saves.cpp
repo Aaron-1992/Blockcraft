@@ -90,6 +90,7 @@ WorldInfo newWorld(const std::string& name, const std::string& seed, GameMode mo
 void deleteWorld(const WorldInfo& w) {
     std::error_code ec;
     if (w.folder.parent_path() == worldsFolder() && fs::exists(w.folder / "world.dat", ec)) fs::remove_all(w.folder, ec);
+    if (ec) logf("Cannot delete %s: %s", utf8(w.folder).c_str(), ec.message().c_str());
 }
 
 void putStack(ByteWriter& out, const ItemStack& s) {

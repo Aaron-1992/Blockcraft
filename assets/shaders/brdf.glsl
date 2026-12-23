@@ -33,3 +33,10 @@ vec3 mirrored(vec3 f0, float rough, float nv) {
     float a = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
     return f0 * (-1.04 * a + r.z) + (1.04 * a + r.w);
 }
+
+// Light of the lamps around, as the mesh holds it, and of what the player has in the hand.
+vec3 lampLight(vec3 l, float away, float facing) {
+    vec3 light = l * l * (0.38 + 1.1 * l * l);
+    if (uHand.w > 0.0) light += uHand.rgb * sq(max(0.0, 1.0 - sq(away / uHand.w))) * (0.35 + 0.65 * facing) * 0.6;
+    return light;
+}

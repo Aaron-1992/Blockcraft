@@ -28,6 +28,7 @@ public:
     void hurt(Session& s, float amount, DVec3 from, float push = 0, bool armoured = true);
     void feed(float food, float saturation) { hunger = std::min(20.f, hunger + food); reserve = std::min(hunger, reserve + saturation); }
     void tire(float amount) { tired += amount; }
+    void place(DVec3 p) { body.pos = body.last = p; body.vel = {}; fallen_ = burning_ = 0; }   // somewhere else, at once
 
     DVec3 eye() const { return body.pos + Vec3{0, eyeHeight, 0}; }
     Vec3 direction() const { return {std::sin(yaw) * std::cos(pitch), std::sin(pitch), -std::cos(yaw) * std::cos(pitch)}; }

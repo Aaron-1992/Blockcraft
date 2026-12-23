@@ -39,14 +39,14 @@ def say(title, text, good=True):
 
 
 def run(command, limit, **options):
-    """(what it printed, how it ended)"""
+    """(what it printed, how it ended, whether that was well)"""
     start = time.time()
     try:
         p = subprocess.run([str(c) for c in command], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=limit, **options)
-        out, end = p.stdout, f"exit code {p.returncode if p.returncode < 1 << 16 else hex(p.returncode)}"
+        out, end, good = p.stdout, f"exit code {p.returncode if p.returncode < 1 << 16 else hex(p.returncode)}", p.returncode == 0
     except subprocess.TimeoutExpired as e:
-        out, end = e.stdout or b"", "stopped, took too long"
-    return out.decode("utf-8", "replace"), f"{end}, {time.time() - start:.0f} s"
+        out, end, good = e.stdout or b"", "stopped, took too long", False
+    return out.decode("utf-8", "replace"), f"{end}, {time.time() - start:.0f} s", good
 
 
 def add_mesa(game):
@@ -63,8 +63,7 @@ def add_mesa(game):
 
 
 def test(tools):
-    out, end = run([tools / "bc_tests.exe"], 600)
-    good = end.startswith("exit code 0")
+    out, end, good = run([tools / "bc_tests.exe"], 600)
     say("Tests on Windows", f"{end}\n{out}", good)
     return good
 
@@ -73,7 +72,7 @@ def play(game, tools, pictures):
     mesa = add_mesa(game)
     home = pathlib.Path(tempfile.mkdtemp()) / "Jörg Ω игрок 世界"
     script = ROOT / "tests/scripts/smoke.txt"
-    out, end = run([game / "Blockcraft.exe", "--verbose", "--size", "960x540", "--script", script], 1500, cwd=pictures,
+    out, end, good = run([game / "Blockcraft.exe", "--verbose", "--size", "960x540", "--script", script], 1500, cwd=pictures,
                    env={**os.environ, "BLOCKCRAFT_HOME": str(home), "GALLIUM_DRIVER": "llvmpipe"})
     log = home / "log.txt"
     if log.exists():
@@ -83,7 +82,7 @@ def play(game, tools, pictures):
         named = f"(no log)\n{out}"
     wanted = sum(line.startswith("shot ") for line in script.read_text("utf-8").splitlines())
     taken = sorted(pictures.glob("*.png"))
-    good = end.startswith("exit code 0") and len(taken) == wanted
+    good = good and len(taken) == wanted
     say("Played on Windows", f"{mesa}, {end}, {len(taken)} of {wanted} pictures\n{named}", good)
     if TOKEN and os.environ.get("GITHUB_REPOSITORY"):
         objects = f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/git/blobs"

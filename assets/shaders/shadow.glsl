@@ -18,14 +18,18 @@ float shadowAt(vec3 p, vec3 n, vec2 pixel, int taps, float beyond) {
     float reach = max(1.5, 0.055 / uShadowTexel[c]) / float(textureSize(tShadow, 0).x), lit = 0.0;
     for (int i = 0; i < taps; ++i) {
         float r = sqrt((float(i) + 0.5) / float(taps)), a = float(i) * 2.39996323 + turn;
-        lit += texture(tShadow, vec4(s.xy + r * reach * vec2(cos(a), sin(a)), float(c), s.z));
+        lit += texture(tShadow, vec4(s.xy + r * reach * vec2(cos(a), sin(a)), uShadowLayer[c], s.z));
     }
     lit /= float(taps);
     return c == 3 || uShadowFar[min(c + 1, 3)] <= 0.0 ? mix(lit, beyond, blend) : lit;
 }
+// For a point in the air. The maps lack land that nobody has seen yet, so below the ground an empty place in them does not
+// mean light.
 float shadowOnce(vec3 p) {
     int c = cascadeOf(p);
-    if (c < 0) return 1.0;
+    bool deep = p.y + uCameraFract.y + float(uCamera.y) < landAt(p).z * 512.0 - 10.0;
+    if (c < 0) return deep ? 0.0 : 1.0;
     vec3 s = (uShadow[c] * vec4(p, 1.0)).xyz;
-    return texture(tShadow, vec4(s.xy, float(c), s.z));
+    float lit = texture(tShadow, vec4(s.xy, uShadowLayer[c], s.z));
+    return deep && lit > 0.0 ? lit * (1.0 - texture(tShadow, vec4(s.xy, uShadowLayer[c], 1e-3))) : lit;
 }

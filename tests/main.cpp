@@ -5,6 +5,7 @@
 
 // bc_tests [part of a name]
 int main(int argc, char** argv) {
+    std::setvbuf(stdout, nullptr, _IONBF, 0);   // so that a crash does not swallow what came before it
     const std::string_view filter = argc > 1 ? argv[1] : "";
     int run = 0;
     for (const Test& t : tests()) {

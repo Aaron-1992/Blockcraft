@@ -63,9 +63,7 @@ void MapPreview::draw(Ui& ui, Rect r) {
     if (picture_.valid() && picture_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
         const Picture p = picture_.get();
         if (!texture_) texture_.make2D(GL_RGB8, kPixels, kPixels, 1, GL_LINEAR);
-        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
         glTextureSubImage2D(texture_.id(), 0, 0, 0, kPixels, kPixels, GL_RGB, GL_UNSIGNED_BYTE, p.rgb.data());
-        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
         shownX_ = p.x0; shownZ_ = p.z0; shownStep_ = p.step;
         if (shownX_ != x_ || shownZ_ != z_ || shownStep_ != step_) paint();   // moved on in the meantime
     }

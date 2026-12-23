@@ -134,7 +134,9 @@ TEST(editsAreSavedAndComeBack) {
         settle(w, at, 1);
         CHECK(w.block(mark) == (visit ? B.metal[3] : B.metal[2]));
     }
-    std::filesystem::remove_all(folder);
+    std::error_code left;
+    std::filesystem::remove_all(folder, left);
+    CHECK(!left);
 }
 
 TEST(rayHitsTheRightFace) {

@@ -137,21 +137,28 @@ GLuint compile(GLenum type, const std::string& name, const std::vector<std::stri
 int brokenShaders() { return broken; }
 
 Shader::Shader(const std::string& vertex, const std::string& fragment, std::vector<std::string> defines) {
+    link(vertex + " + " + fragment, compile(GL_VERTEX_SHADER, vertex, defines), fragment.empty() ? 0 : compile(GL_FRAGMENT_SHADER, fragment, defines));
+}
+
+Shader Shader::compute(const std::string& file) {
+    Shader s;
+    s.link(file, compile(GL_COMPUTE_SHADER, file, {}), 0);
+    return s;
+}
+
+void Shader::link(const std::string& name, GLuint first, GLuint second) {
     id_ = glCreateProgram();
-    const GLuint vs = compile(GL_VERTEX_SHADER, vertex, defines), fsh = fragment.empty() ? 0 : compile(GL_FRAGMENT_SHADER, fragment, defines);
-    glAttachShader(id_, vs);
-    if (fsh) glAttachShader(id_, fsh);
+    for (const GLuint s : {first, second}) if (s) glAttachShader(id_, s);
     glLinkProgram(id_);
     GLint ok = 0;
     glGetProgramiv(id_, GL_LINK_STATUS, &ok);
     if (!ok) {
         char text[4096];
         glGetProgramInfoLog(id_, sizeof text, nullptr, text);
-        logf("%s + %s do not link:\n%s", vertex.c_str(), fragment.c_str(), text);
+        logf("%s: does not link:\n%s", name.c_str(), text);
         ++broken;
     }
-    glDeleteShader(vs);
-    if (fsh) glDeleteShader(fsh);
+    for (const GLuint s : {first, second}) if (s) glDeleteShader(s);
 }
 
 GLint Shader::at(const char* name) const {
@@ -192,21 +199,37 @@ Stream::Slice Stream::take(size_t bytes, size_t align) {
 
 void Timer::begin(const char* name) {
     if (!enabled) return;
-    GLuint q;
-    if (pool_.empty()) glCreateQueries(GL_TIME_ELAPSED, 1, &q);
-    else { q = pool_.back(); pool_.pop_back(); }
-    glBeginQuery(GL_TIME_ELAPSED, q);
-    frames_[size_t(frame_)].push_back({q, name});
+    Query q{0, 0, name};
+    if (pool_.empty()) {
+        glCreateQueries(GL_TIME_ELAPSED, 1, &q.time);
+        glCreateQueries(GL_PRIMITIVES_GENERATED, 1, &q.triangles);
+    } else {
+        q.time = pool_.back().first;
+        q.triangles = pool_.back().second;
+        pool_.pop_back();
+    }
+    glBeginQuery(GL_TIME_ELAPSED, q.time);
+    glBeginQuery(GL_PRIMITIVES_GENERATED, q.triangles);
+    frames_[size_t(frame_)].push_back(q);
+    running_ = true;
 }
-void Timer::end() { if (enabled) glEndQuery(GL_TIME_ELAPSED); }
+void Timer::end() {
+    if (!running_) return;
+    glEndQuery(GL_TIME_ELAPSED);
+    glEndQuery(GL_PRIMITIVES_GENERATED);
+    running_ = false;
+}
 void Timer::nextFrame() {
     frame_ = (frame_ + 1) % 4;
     for (const Query& q : frames_[size_t(frame_)]) {
-        GLuint64 ns = 0;
-        glGetQueryObjectui64v(q.id, GL_QUERY_RESULT, &ns);
-        float& v = ms_[q.name];
-        v += (float(double(ns) * 1e-6) - v) * 0.1f;
-        pool_.push_back(q.id);
+        GLuint64 ns = 0, triangles = 0;
+        glGetQueryObjectui64v(q.time, GL_QUERY_RESULT, &ns);
+        glGetQueryObjectui64v(q.triangles, GL_QUERY_RESULT, &triangles);
+        Mean& m = results_[q.name];
+        m.count = std::min(m.count + 1, 30);
+        m.ms += (float(double(ns) * 1e-6) - m.ms) / float(m.count);
+        m.triangles += (float(triangles) - m.triangles) / float(m.count);
+        pool_.push_back({q.time, q.triangles});
     }
     frames_[size_t(frame_)].clear();
 }

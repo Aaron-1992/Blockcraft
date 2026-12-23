@@ -17,6 +17,7 @@ struct GraphicsOptions {
     int nearChunks = 10;           // full detail
     int farBlocks = 4096;          // distant terrain, 0 = none
     float farDetail = 2.f;
+    bool skipHidden = true;        // leave out land behind other land
     float renderScale = 1.f;
     int shadows = 2;               // 0 off, 1 small, 2 good, 3 fine
     int clouds = 2;                // 0 off, 1 simple, 2 good
@@ -68,13 +69,29 @@ public:
 
 private:
     struct FrameBlock;
-    struct Cascade { Mat4 matrix; DVec3 eye; float reach = 0, texel = 1; bool valid = false; };
+    // Shadow maps, each reaching further than the one before. They hold the land and are kept until the player, the light or a
+    // block has moved. The nearest is then drawn at once, the others in pieces over several frames into a spare layer that
+    // takes the place of the old one. Creatures are added to copies of the two near ones.
+    struct Cascade {
+        Mat4 matrix;               // for positions relative to `eye`
+        DVec3 eye;
+        Vec3 light;                // where it came from when the map was drawn
+        float reach = 0, radius = 1, texel = 1, time = 0;
+        uint32_t version = 0;      // of the meshes
+        int layer = 0;
+        bool valid = false, due = false;   // due: to be drawn in this frame
+    };
+    static constexpr int kSpare = 4, kLive = 5, kShadowLayers = 7;   // layers after those of the four maps
 
     void resize(int w, int h);
     void buildShaders();
     void fillFrame(const Scene& s, int w, int h);
+    void planShadows(const Scene& s);
+    void aim(Cascade& c, int index, float reach, const Scene& s) const;
     void drawShadows();
+    void drawShadow(const Cascade& c, bool detailed, ChunkRenderer::Casters& casters, uint32_t atMost);
     void drawGeometry();
+    void drawLand();
     void drawClouds();
     void drawMist();
     void drawLight();
@@ -92,6 +109,7 @@ private:
     gl::Stream stream_;
     ChunkRenderer chunks_;
     DistantTerrain distant_;
+    Occlusion occlusion_;
     Actors actors_;
     Specks specks_;
     SkyRenderer skyRenderer_;
@@ -99,13 +117,17 @@ private:
     Mat4 look_;                    // from the world to the camera, without its position
     SkyState sky_;
 
-    gl::Shader solid_, fading_, cutout_, shadowSolid_, shadowCutout_, clouds_, mist_, light_, water_, taa_, bloomDown_, bloomUp_, final_;
+    gl::Shader solid_, fading_, canopy_, cutout_, shadowSolid_, shadowCutout_, clouds_, mist_, light_, water_, taa_, bloomDown_, bloomUp_, final_;
     gl::Texture depth_, depthCopy_, colour_, normal_, material_, lightmap_, scene_, sceneCopy_, history_[2], cloud_[2], volume_, shadow_, bloom_[6], noise_, land_;
-    gl::Target geometry_, lit_, waterTarget_, historyTarget_[2], cloudTarget_[2], volumeTarget_, shadowTarget_[4], bloomTarget_[6];
+    gl::Target geometry_, lit_, waterTarget_, historyTarget_[2], cloudTarget_[2], volumeTarget_, shadowTarget_[kShadowLayers], bloomTarget_[6];
     gl::Buffer meter_[3];          // brightness of the last three frames
     std::vector<Vec4> meterValues_;
     int metered_ = 0;
     std::array<Cascade, 4> cascades_;
+    std::array<Cascade, 2> live_;  // the near ones with creatures
+    struct { int index = -1; Cascade map; ChunkRenderer::Casters casters; uint32_t piece = 0; } growing_;   // the map being drawn in pieces
+    ChunkRenderer::Casters casters_;
+    int spare_ = kSpare;
     Mat4 previous_;                // view and projection of the last frame, without jitter
     DVec3 previousEye_;
     float exposure_ = 0.2f, underground_ = 0, adapted_ = 1.f;

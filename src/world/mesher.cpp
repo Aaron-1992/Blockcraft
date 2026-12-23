@@ -32,8 +32,9 @@ struct Style {
     Wave wave = Wave::None;
     bool up = false;       // lit as if it faced the sky (plants)
     bool high = false;     // stands on another swaying quad
+    bool twig = false;     // shrinks away with the distance
     uint32_t pack() const {
-        return uint32_t(dv + 512) | uint32_t(ao) << 10 | uint32_t(flip) << 18 | uint32_t(tint) << 19 | uint32_t(vary) << 21 | uint32_t(wave) << 23 | uint32_t(up) << 25 | uint32_t(high) << 26;
+        return uint32_t(dv + 512) | uint32_t(ao) << 10 | uint32_t(flip) << 18 | uint32_t(tint) << 19 | uint32_t(vary) << 21 | uint32_t(wave) << 23 | uint32_t(up) << 25 | uint32_t(high) << 26 | uint32_t(twig) << 27;
     }
 };
 uint32_t packMaterial(int texture, int u0, int v0, int du) { return uint32_t(texture) | uint32_t(u0) << 12 | uint32_t(v0) << 17 | uint32_t(du + 512) << 22; }
@@ -61,10 +62,26 @@ public:
             m.quads.insert(m.quads.end(), groups_[size_t(g)].begin(), groups_[size_t(g)].end());
         }
         m.start[SectionMesh::kGroups] = uint32_t(m.quads.size());
+        measure(m);
         return m;
     }
 
 private:
+    static void measure(SectionMesh& m) {
+        int low[3] = {1023, 1023, 1023}, high[3] = {0, 0, 0};
+        uint32_t light = 0;
+        for (const Quad& q : m.quads) {
+            light |= q.light0 | q.light1;
+            for (int a = 0; a < 3; ++a) {
+                const int o = int(q.origin >> (a * 10) & 1023), u = int(q.u >> (a * 10) & 1023) - 512, v = int(q.v >> (a * 10) & 1023) - 512;
+                low[a] = std::min(low[a], o + std::min(u, 0) + std::min(v, 0));
+                high[a] = std::max(high[a], o + std::max(u, 0) + std::max(v, 0));
+            }
+        }
+        m.sunlit = (light & 0xF000F000u) != 0;
+        if (!m.quads.empty()) for (size_t a = 0; a < 3; ++a) { m.low[a] = int8_t(floorDiv(low[a] - 64, 16)); m.high[a] = int8_t(floorDiv(high[a] - 64 + 15, 16)); }
+    }
+
     void load() {
         static thread_local std::vector<uint16_t> raw(PaletteStore::kVolume);
         for (int k = 0; k < 27; ++k) {
@@ -218,7 +235,7 @@ private:
                 q.light1 = uint32_t(k.light >> 32);
                 q.sink = (k.look >> 20 & 1) ? 0x10101010u : 0;   // still water stands 1/8 below the block's top
                 const int group = int(k.look >> 18 & 3);
-                groups_[size_t(group == 0 ? face : group == 1 ? SectionMesh::Cutout : SectionMesh::Blended)].push_back(q);
+                groups_[size_t(group == 0 ? face : group == 1 ? SectionMesh::LeavesFirst + face : SectionMesh::Blended)].push_back(q);
                 a += w;
             }
     }
@@ -306,6 +323,7 @@ private:
         Style s;
         s.tint = b.faces[0].tint;
         s.wave = Wave::Leaves;
+        s.twig = true;
         uint16_t light = light_[i];
         for (const int step : kStep) if (!(flags_[i + step] & kOpaque)) light = maxOf(light, light_[i + step]);
         cross(x, y, z, b.faces[0].texture, s, light, 24.f, 5.f, -4.f, SectionMesh::Twigs);

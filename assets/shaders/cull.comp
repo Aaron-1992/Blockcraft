@@ -1,0 +1,17 @@
+// Decides which draws take place, by their number of instances; see src/render/occlusion.h.
+#include "common.glsl"
+layout(local_size_x = 64) in;
+struct Draw { uint count, instances, first; int base; uint baseInstance, piece; };
+layout(std430, binding = 2) buffer Draws { Draw draws[]; };
+layout(std430, binding = 3) readonly buffer Visible { uint visible[]; };   // the last frame in which each piece was
+uniform int uRound, uDraws;   // 0: what was visible in the last frame, 1: what has shown up since; 2 and 3: the same without looking
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= uint(uDraws)) return;
+    uint piece = draws[i].piece, now = uint(uCamera.w), last = visible[piece & 0x3FFFFFFFu];
+    bool always = uRound >= 2 || (piece >> 31) != 0u, late = (piece >> 30 & 1u) != 0u, yes;
+    if ((uRound & 1) == 0) yes = !late && (always || last == now - 1u);
+    else yes = always ? late : last == now && (late || draws[i].instances == 0u);
+    draws[i].instances = yes ? 1u : 0u;
+}

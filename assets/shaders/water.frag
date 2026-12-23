@@ -45,7 +45,7 @@ void main() {
     vec2 uv = gl_FragCoord.xy * uScreen.zw;
     if (dot(n, dir) > 0.0) n = -n;
     float seen = i.light.a * i.light.a;
-    vec3 lamp = i.light.rgb * i.light.rgb * (0.25 + 1.9 * i.light.rgb * i.light.rgb);
+    vec3 lamp = lampLight(i.light.rgb, away, max(dot(n, -dir), 0.0));
     float shaded = i.light.a > 0.01 ? shadowAt(p, n, gl_FragCoord.xy, 4, smoothstep(0.80, 0.97, i.light.a) * horizonShadow(p)) * cloudShadow(p + uCameraFract.xyz + vec3(uCamera.xyz & 65535), uLight.xyz) : 0.0;
     vec3 sun = uLightColour.rgb * uLight.w * shaded;
 

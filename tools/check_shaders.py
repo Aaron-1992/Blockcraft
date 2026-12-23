@@ -37,14 +37,17 @@ def flatten(name, depth=0):
 
 
 def programs():
-    call = re.compile(r'Shader\("(\w+\.vert)", "(\w+\.frag)"(?:, (?:\{([^}]*)\}|(\w+)))?\)|shader_\("(\w+\.vert)", "(\w+\.frag)"\)')
+    call = re.compile(r'\w+\("(\w+\.vert)", "(\w+\.frag)"(?:, (?:\{([^}]*)\}|(\w+)))?\)')
     for source in sorted((ROOT / "src").rglob("*.cpp")):
-        for vert, frag, literal, variable, vert2, frag2 in call.findall(source.read_text()):
+        text = source.read_text()
+        for name in re.findall(r'Shader::compute\("(\w+\.comp)"\)', text):
+            yield (name,), []
+        for vert, frag, literal, variable in call.findall(text):
             if variable:
                 for defines in VARIANTS[variable]:
-                    yield vert, frag, defines
+                    yield (vert, frag), defines
             else:
-                yield vert or vert2, frag or frag2, re.findall(r'"([^"]+)"', literal or "")
+                yield (vert, frag), re.findall(r'"([^"]+)"', literal or "")
 
 
 def main():
@@ -54,13 +57,13 @@ def main():
     bad = 0
     seen = set()
     with tempfile.TemporaryDirectory() as folder:
-        for vert, frag, defines in programs():
-            key = (vert, frag, tuple(defines))
+        for names, defines in programs():
+            key = (names, tuple(defines))
             if key in seen:
                 continue
             seen.add(key)
             files = []
-            for name in (vert, frag):
+            for name in names:
                 stage = "#define VERTEX\n" if name.endswith(".vert") else ""
                 path = pathlib.Path(folder) / f"program{pathlib.Path(name).suffix}"
                 path.write_text("#version 450 core\n" + "".join(f"#define {d}\n" for d in defines) + stage + "#line 1\n" + flatten(name) + "\n")
@@ -69,7 +72,7 @@ def main():
             text = "\n".join(l for l in (result.stdout + result.stderr).splitlines() if l.strip() and l.strip() not in files)
             if result.returncode or "ERROR" in text or "WARNING" in text:
                 bad += 1
-                print(f"{vert} + {frag} {defines}:\n{text}\n")
+                print(f"{' + '.join(names)} {defines}:\n{text}\n")
     print(f"{len(seen)} programs, {bad} with complaints")
     return bool(bad)
 

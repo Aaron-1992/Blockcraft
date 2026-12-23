@@ -47,6 +47,7 @@ Vertex unpackVertex() {
     v.position = vec3(dot(aRow0, vec4(v.local, 1.0)), dot(aRow1, vec4(v.local, 1.0)), dot(aRow2, vec4(v.local, 1.0)));
 #else
     v.position = vec3(aOrigin.xyz) + v.local - uCameraFract.xyz;
+    if ((v.style >> 27 & 1u) != 0u) v.position = mix(v.position, vec3(aOrigin.xyz) + (origin + 0.5 * (u + w)) / 16.0 - uCameraFract.xyz, smoothstep(60.0, 86.0, length(v.position)));   // twigs
     uint wave = v.style >> 23 & 3u;
     if (wave == 1u) v.position += windAt(worldOf(v.position), 0.035 * (1.0 + uWeather.x));
     if (wave == 2u) {

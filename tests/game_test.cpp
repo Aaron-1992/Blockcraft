@@ -29,8 +29,7 @@ struct Play {
         const IVec3 p = s.player.body.pos.floor();
         const IVec3 o{p.x - size / 2, 440, p.z - size / 2};
         for (int z = 0; z < size; ++z) for (int x = 0; x < size; ++x) for (int y = -2; y < height; ++y) s.world.setBlock(o + IVec3{x, y, z}, y < 0 ? B.rock[Granite] : B.air);
-        s.player.body.pos = s.player.body.last = {o.x + size / 2 + 0.5, double(o.y), o.z + size / 2 + 0.5};
-        s.player.body.vel = {};
+        s.player.place({o.x + size / 2 + 0.5, double(o.y), o.z + size / 2 + 0.5});
         s.creatures.all.clear();
         run(0.3f);
         return o;
@@ -242,13 +241,17 @@ TEST(worldComesBackFromDisk) {
         p.s.creatures.spawn(Creature::Cow, {o.x + 6.5, double(o.y), o.z + 3.5}, true);
         p.s.time = 0.77;
     }
-    Play p(info);
-    CHECK(p.s.info.seed == 7);
-    CHECK(p.s.world.block(mark) == B.chest);
-    CHECK(p.s.world.container(mark, 27)->slots[5].item == item("diamond") && p.s.world.container(mark, 27)->slots[5].count == 7);
-    CHECK(p.s.player.inventory.count(item("bread")) == 3);
-    CHECK(p.s.creatures.all.size() >= 1 && p.s.creatures.all[0].kind == Creature::Cow);
-    CHECK(std::fabs(p.s.time - 0.77) < 0.01);
-    CHECK(std::fabs(p.s.player.body.pos.y - 440) < 0.1);
-    std::filesystem::remove_all(folder);
+    {
+        Play p(info);
+        CHECK(p.s.info.seed == 7);
+        CHECK(p.s.world.block(mark) == B.chest);
+        CHECK(p.s.world.container(mark, 27)->slots[5].item == item("diamond") && p.s.world.container(mark, 27)->slots[5].count == 7);
+        CHECK(p.s.player.inventory.count(item("bread")) == 3);
+        CHECK(p.s.creatures.all.size() >= 1 && p.s.creatures.all[0].kind == Creature::Cow);
+        CHECK(std::fabs(p.s.time - 0.77) < 0.01);
+        CHECK(std::fabs(p.s.player.body.pos.y - 440) < 0.1);
+    }
+    std::error_code left;   // Windows refuses to delete what is still open, so this also checks that a closed world lets go of its files
+    std::filesystem::remove_all(folder, left);
+    CHECK(!left);
 }

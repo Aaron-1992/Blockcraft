@@ -274,11 +274,13 @@ std::optional<Container> World::removeContainer(IVec3 p) {
 // --- for the renderer ------------------------------------------------------------------------------------------------
 
 MeshInput World::meshInput(ChunkPos p, int section, const MeshOptions& o) const {
+    static const auto rock = std::make_shared<const PaletteStore>(B.bedrock), darkness = std::make_shared<const PaletteStore>(uint16_t(0));
     MeshInput in;
     in.options = o;
     in.section = {p.x, section, p.z};
     for (int i = 0; i < 27; ++i) {
         const int s = section + i / 9 - 1;
+        if (s < 0) { in.blocks[i] = rock; in.light[i] = darkness; continue; }   // the underside of the world needs no surfaces
         const Cell* c = s >= 0 && s < kSections ? cell({p.x + i % 3 - 1, p.z + i / 3 % 3 - 1}) : nullptr;
         if (!c || !c->chunk) continue;
         in.blocks[i] = c->chunk->blocks[size_t(s)];

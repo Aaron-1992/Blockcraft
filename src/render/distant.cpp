@@ -25,6 +25,9 @@ void DistantTerrain::setWorld(std::shared_ptr<const Generator> generator) {
     chosen_.clear();
     shown_.clear();
     arena_.clear();
+    freeNames_.clear();
+    names_ = 0;
+    range_ = {};
     maskVersion_ = ~0u;
     inFlight_ = 0;
 }
@@ -93,6 +96,10 @@ void DistantTerrain::update(const View& view, int nearRadius, int farLimit, floa
             }
         }
         t.start = d.tile.start;
+        if (!t.ready) {
+            if (freeNames_.empty()) t.name = names_++;
+            else { t.name = freeNames_.back(); freeNames_.pop_back(); }
+        }
         t.ready = true;
         t.lastUse = frame_;
         t.low = kHeight;
@@ -137,15 +144,19 @@ void DistantTerrain::update(const View& view, int nearRadius, int farLimit, floa
     }
     if (frame_ % 64 == 0)   // forget what has not been drawn for a while
         for (auto it = tiles_.begin(); it != tiles_.end();) {
-            if (it->second.ready && frame_ - it->second.lastUse > 600) { arena_.release(it->second.offset, it->second.quads()); it = tiles_.erase(it); }
+            if (it->second.ready && frame_ - it->second.lastUse > 600) {
+                arena_.release(it->second.offset, it->second.quads());
+                freeNames_.push_back(it->second.name);
+                it = tiles_.erase(it);
+            }
             else ++it;
         }
     stats.tiles = int(tiles_.size());
 }
 
-void DistantTerrain::draw(const View& view, const World& world, const ChunkRenderer& chunks, gl::Stream& stream) {
-    stats.drawn = 0;
+void DistantTerrain::collect(const View& view, const World& world, const ChunkRenderer& chunks, size_t firstPiece, Occlusion& list, gl::Stream& stream) {
     stats.quads = 0;
+    range_ = {list.size(), 0};
     if (shown_.empty()) return;
     const int grid = chunks.gridSize();
     if (grid && maskVersion_ != chunks.coverageVersion()) {
@@ -153,8 +164,8 @@ void DistantTerrain::draw(const View& view, const World& world, const ChunkRende
         glTextureSubImage2D(mask_.id(), 0, 0, 0, grid, grid, GL_RED_INTEGER, GL_UNSIGNED_BYTE, chunks.coverage().data());
         maskVersion_ = chunks.coverageVersion();
     }
-    std::vector<gl::DrawCommand> commands;
-    std::vector<std::array<int32_t, 4>> origins;
+    glProgramUniform4i(shader_.id(), glGetUniformLocation(shader_.id(), "uGrid"), world.centre().x, world.centre().z, grid, grid / 2);
+    std::vector<std::array<int32_t, 4>> places;
     for (const auto& [k, s] : shown_) {
         const Tile& t = tiles_[k];
         const int size = FarTile::size(k.level);
@@ -166,31 +177,30 @@ void DistantTerrain::draw(const View& view, const World& world, const ChunkRende
                 for (int x = k.x * size >> 5; x <= ((k.x + 1) * size - 1) >> 5 && !open; ++x) open = !chunks.covered({x, z});
             if (!open) continue;
         }
+        const uint32_t box = list.box(uint32_t(firstPiece) + t.name, lo, hi);
         const bool shows[6] = {hi.x > 0, lo.x < 0, hi.y > 0, lo.y < 0, hi.z > 0, lo.z < 0};
         for (size_t f = 0; f < 6;) {   // neighbouring sides become one draw
             if (!shows[f]) { ++f; continue; }
-            uint32_t from = t.start[f];
+            const uint32_t from = t.start[f];
             while (f < 6 && shows[f]) ++f;
-            for (const uint32_t to = t.start[f]; from < to; from += gl::kQuadsPerDraw) {
-                const uint32_t count = std::min(to - from, gl::kQuadsPerDraw);
-                commands.push_back({count * 6, 1, 0, int32_t((t.offset + from) * 4), uint32_t(origins.size())});
-                stats.quads += count;
-            }
+            list.draw(box, t.offset + from, t.start[f] - from, uint32_t(places.size()));
+            stats.quads += t.start[f] - from;
         }
-        origins.push_back({k.x * size - view.block.x, -view.block.y, k.z * size - view.block.z, 2 << k.level | int(s.part * 255.f) << 8 | int(s.leaving) << 16});
-        ++stats.drawn;
+        places.push_back({k.x * size - view.block.x, -view.block.y, k.z * size - view.block.z, 2 << k.level | int(s.part * 255.f) << 8 | int(s.leaving) << 16});
     }
-    if (commands.empty()) return;
-    const size_t at = stream.write(commands.data(), commands.size(), 4), from = stream.write(origins.data(), origins.size(), 16);
-    if (at == SIZE_MAX || from == SIZE_MAX) return;
+    placesIn_ = stream.id();
+    placesAt_ = stream.write(places.data(), places.size(), 16);
+    if (placesAt_ != SIZE_MAX) range_.count = list.size() - range_.first;
+}
+
+void DistantTerrain::draw(const Occlusion& list) const {
+    if (!range_.count) return;
     shader_.use();
-    if (grid) mask_.bind(12);
-    glProgramUniform4i(shader_.id(), glGetUniformLocation(shader_.id(), "uGrid"), world.centre().x, world.centre().z, grid, grid / 2);
+    if (mask_) mask_.bind(12);
     arena_.bind();
     glBindVertexArray(layout_.id());
-    glVertexArrayVertexBuffer(layout_.id(), 0, stream.id(), GLintptr(from), 16);
-    glBindBuffer(GL_DRAW_INDIRECT_BUFFER, stream.id());
-    glMultiDrawElementsIndirect(GL_TRIANGLES, GL_UNSIGNED_INT, reinterpret_cast<const void*>(at), GLsizei(commands.size()), 0);
+    glVertexArrayVertexBuffer(layout_.id(), 0, placesIn_, GLintptr(placesAt_), 16);
+    list.submit(range_);
 }
 
 }  // namespace bc

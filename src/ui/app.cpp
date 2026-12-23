@@ -77,13 +77,13 @@ int App::run() {
         window_->poll();
         const double now = Window::time();
         float dt = float(std::clamp(now - last, 0.0, 0.25));
+        frames_.push_back(float(now - last));
+        if (frames_.size() > 120) frames_.pop_front();
         last = now;
         if (script) {
             if (!script->step(*this)) break;
             if (script->frameTime() > 0) dt = script->frameTime();
         }
-        frames_.push_back(float(Window::time() - now) + dt);
-        if (frames_.size() > 120) frames_.pop_front();
         frame(dt);
         window_->present();
     }
@@ -130,7 +130,11 @@ void App::frame(float dt) {
             case Menus::Wish::Resume: over_ = Over::None; break;
             case Menus::Wish::Leave: leave(); menus_->show(Menus::Page::Title); break;
             case Menus::Wish::Quit: window_->close(); break;
-            case Menus::Wish::Respawn: session_->respawn(); over_ = Over::None; break;
+            case Menus::Wish::Respawn:
+                session_->respawn();
+                over_ = Over::None;
+                if (!session_->loaded()) { loading_ = std::make_unique<Loading>(Loading{session_->info, nullptr}); place_ = Place::Loading; }   // home is far away
+                break;
             case Menus::Wish::Changed: applySettings(); break;
             case Menus::Wish::None: break;
         }
@@ -179,7 +183,7 @@ void App::enter(const WorldInfo& w, std::shared_ptr<const Atlas> known, std::uni
 }
 
 void App::leave() {
-    if (loading_ && loading_->planet->atlas.valid()) { loading_->planet->progress.cancel = true; loading_->planet->atlas.wait(); }
+    if (loading_ && loading_->planet && loading_->planet->atlas.valid()) { loading_->planet->progress.cancel = true; loading_->planet->atlas.wait(); }
     loading_.reset();
     if (session_) {
         container_.close(*session_);
@@ -210,7 +214,8 @@ void App::loading(float dt) {
     } else {
         l.waited += dt;
         const bool ground = session_->loaded();
-        prepared_ = renderer_->prepare(sceneFor(0), window_->width, window_->height);
+        const float land = session_->world.progress(session_->player.eye(), std::min(settings_.graphics.nearChunks, 5));
+        prepared_ = land * renderer_->prepare(sceneFor(0), window_->width, window_->height);   // the renderer only knows of land that is there
         done = 0.7f + 0.3f * prepared_;
         stage = "Building the land around you";
         if (ground && (prepared_ > 0.97f || (prepared_ > 0.6f && l.waited > 12.f))) {
@@ -462,7 +467,7 @@ std::vector<std::string> App::details() const {
     line("Creatures %zu, particles %zu, things %zu", s.creatures.all.size(), s.particles.list.size(), s.drops.size());
     line("%s", gpu_.c_str());
     std::string passes;
-    for (const auto& [n, ms] : renderer_->timer.results()) { std::snprintf(t, sizeof t, "%s %.1f  ", n.c_str(), double(ms)); passes += t; }
+    for (const auto& [n, mean] : renderer_->timer.results()) { std::snprintf(t, sizeof t, "%s %.1f  ", n.c_str(), double(mean.ms)); passes += t; }
     if (!passes.empty()) out.push_back(passes);
     return out;
 }

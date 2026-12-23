@@ -81,6 +81,7 @@ public:
     Shader() = default;
     // Files in assets/shaders; an empty fragment name makes a depth-only program.
     Shader(const std::string& vertex, const std::string& fragment, std::vector<std::string> defines = {});
+    static Shader compute(const std::string& file);
     ~Shader() { if (id_) glDeleteProgram(id_); }
     Shader(Shader&& o) noexcept { *this = std::move(o); }
     Shader& operator=(Shader&& o) noexcept { std::swap(id_, o.id_); std::swap(uniforms_, o.uniforms_); return *this; }
@@ -96,6 +97,7 @@ public:
     const Shader& set(const char* n, const Mat4& v) const { glProgramUniformMatrix4fv(id_, at(n), 1, GL_FALSE, v.m); return *this; }
 
 private:
+    void link(const std::string& name, GLuint first, GLuint second);
     GLint at(const char* name) const;
     GLuint id_ = 0;
     mutable std::unordered_map<std::string, GLint> uniforms_;
@@ -126,21 +128,24 @@ private:
     std::array<GLsync, 3> fences_{};
 };
 
-// Milliseconds the GPU spends in named stretches of a frame, a few frames late.
+// What the GPU does in named stretches of a frame, a few frames late.
 class Timer {
 public:
     void begin(const char* name);
     void end();
     void nextFrame();
-    const std::map<std::string, float>& results() const { return ms_; }
+    void restart() { results_.clear(); }
+    struct Mean { float ms = 0, triangles = 0; int count = 0; };
+    const std::map<std::string, Mean>& results() const { return results_; }   // over the last 30 frames or so
     bool enabled = false;
 
 private:
-    struct Query { GLuint id; std::string name; };
+    struct Query { GLuint time, triangles; std::string name; };
     std::array<std::vector<Query>, 4> frames_;
-    std::vector<GLuint> pool_;
-    std::map<std::string, float> ms_;
+    std::vector<std::pair<GLuint, GLuint>> pool_;
+    std::map<std::string, Mean> results_;
     int frame_ = 0;
+    bool running_ = false;
 };
 
 void drawFullscreen();                                    // one triangle that covers the viewport

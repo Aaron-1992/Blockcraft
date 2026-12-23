@@ -11,7 +11,7 @@ namespace bc {
 // Same layout as the block in common.glsl.
 struct Renderer::FrameBlock {
     Mat4 viewProj, invViewProj, steady, prev, shadow[4];
-    Vec4 shadowFar, shadowTexel;
+    Vec4 shadowFar, shadowTexel, shadowLayer;
     int32_t camera[4];
     Vec4 cameraFract, sun, moon, light, lightColour, screen, jitter, fog, weather, medium, hand, exposure, near, turn;
 };
@@ -40,6 +40,7 @@ void Renderer::buildShaders() {
     solid_ = gl::Shader("world.vert", "world.frag", solid);
     solid.push_back("FADING");
     fading_ = gl::Shader("world.vert", "world.frag", solid);
+    canopy_ = gl::Shader("world.vert", "world.frag", {"CANOPY", "FADING"});
     cutout_ = gl::Shader("world.vert", "world.frag", {"CUTOUT"});
     shadowSolid_ = gl::Shader("shadow.vert", "shadow.frag");
     shadowCutout_ = gl::Shader("shadow.vert", "shadow.frag", {"CUTOUT"});
@@ -165,11 +166,14 @@ void Renderer::resize(int w, int h) {
     }
     if (options_.shadows) {
         const int size = options_.shadows == 3 ? 3072 : options_.shadows == 2 ? 2048 : 1024;
-        shadow_.makeArray(GL_DEPTH_COMPONENT16, size, size, 4);
+        shadow_.makeArray(GL_DEPTH_COMPONENT16, size, size, kShadowLayers);
         glTextureParameteri(shadow_.id(), GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
         glTextureParameteri(shadow_.id(), GL_TEXTURE_COMPARE_FUNC, GL_GEQUAL);
-        for (int i = 0; i < 4; ++i) { shadowTarget_[i].create(); shadowTarget_[i].attach({}, &shadow_, i); }
-        for (Cascade& c : cascades_) c.valid = false;
+        for (int i = 0; i < kShadowLayers; ++i) { shadowTarget_[i].create(); shadowTarget_[i].attach({}, &shadow_, i); }
+        for (int i = 0; i < 4; ++i) { cascades_[size_t(i)] = {}; cascades_[size_t(i)].layer = i; }
+        live_ = {};
+        spare_ = kSpare;
+        growing_.index = -1;
     }
 }
 
@@ -192,46 +196,16 @@ void Renderer::fillFrame(const Scene& s, int w, int h) {
     previous_ = view_.viewProj;
     previousEye_ = s.eye;
 
-    // --- shadow maps: near ones are drawn every frame, far ones now and then
-    const float nearBlocks = float(options_.nearChunks * kChunk);
-    const float reach[4] = {std::min(13.f, nearBlocks), std::min(42.f, nearBlocks), std::min(125.f, nearBlocks), std::min(nearBlocks, 420.f)};
-    const int size = shadow_.width;
-    const Vec3 right = normalize(cross(Vec3{0, 0, 1}, sky_.light)), up = cross(sky_.light, right);
-    const bool jump = std::fabs(s.time - lastTime_) > 0.002;
-    lastTime_ = s.time;
-    for (int i = 0; i < 4; ++i) {
-        Cascade& c = cascades_[size_t(i)];
-        if (!options_.shadows || sky_.strength <= 0.f) { c.valid = false; continue; }
-        const int every = 1 << i;
-        if (c.valid && !jump && (i > 0 && (frame_ + every / 2) % every != 0) && c.reach == reach[i]) continue;
-        c.reach = reach[i];
-        c.eye = s.eye;
-        const float radius = c.reach * 1.04f + 1.f + float(i), deep = radius + 40.f;
-        c.texel = 2.f * radius / float(size);
-        auto along = [&](Vec3 a) { return s.eye.x * a.x + s.eye.y * a.y + s.eye.z * a.z; };
-        auto snapped = [&](Vec3 a) { const double d = along(a), t = double(c.texel); return float(std::floor(d / t) * t - d); };
-        const float dx = snapped(right), dy = snapped(up);
-        Mat4 m;
-        const Vec3 axis[3] = {right / radius, up / radius, sky_.light * (0.5f / deep)};
-        for (int r = 0; r < 3; ++r) { m.at(0, r) = axis[r].x; m.at(1, r) = axis[r].y; m.at(2, r) = axis[r].z; }
-        m.m[12] = -dx / radius;
-        m.m[13] = -dy / radius;
-        m.m[14] = 0.5f;
-        c.matrix = m;
-        c.valid = true;
-        // drawn in drawShadows(): mark by a negative reach
-        c.reach = -c.reach;
-    }
+    planShadows(s);
     Mat4 half;
     half.m[0] = half.m[5] = 0.5f;
     half.m[12] = half.m[13] = 0.5f;
-    for (int i = 0; i < 4; ++i) {
-        const Cascade& c = cascades_[size_t(i)];
+    for (size_t i = 0; i < 4; ++i) {
+        const Cascade& c = i < 2 ? live_[i] : cascades_[i];
         f.shadow[i] = half * c.matrix * Mat4::translate(s.eye - c.eye);
-        const float far = c.valid ? std::fabs(c.reach) : 0.f;
-        const bool useful = i == 0 || far > std::fabs(cascades_[size_t(i - 1)].reach) * 1.05f;
-        (&f.shadowFar.x)[i] = useful ? far : 0.f;
+        (&f.shadowFar.x)[i] = c.valid ? c.reach : 0.f;
         (&f.shadowTexel.x)[i] = std::max(c.texel, 1e-4f);
+        (&f.shadowLayer.x)[i] = float(c.layer);
     }
 
     f.camera[0] = view_.block.x; f.camera[1] = view_.block.y; f.camera[2] = view_.block.z; f.camera[3] = frame_;
@@ -241,6 +215,7 @@ void Renderer::fillFrame(const Scene& s, int w, int h) {
     f.light = vec4(sky_.light, sky_.strength);
     f.lightColour = vec4(sky_.lightColour, s.overcast);
     f.screen = {float(w), float(h), 1.f / float(w), 1.f / float(h)};
+    const float nearBlocks = float(options_.nearChunks * kChunk);
     const float outside = clamp01(s.skyLight), target = 1.f - smoothstep(0.02f, 0.45f, outside);
     underground_ = fresh_ ? target : underground_ + (target - underground_) * 0.04f;
     const float far = options_.farBlocks > int(nearBlocks) ? float(options_.farBlocks) : nearBlocks - 16.f;
@@ -258,6 +233,79 @@ void Renderer::fillFrame(const Scene& s, int w, int h) {
     glBindBufferRange(GL_UNIFORM_BUFFER, 0, stream_.id(), GLintptr(at), sizeof f);
 }
 
+// --- shadows ---------------------------------------------------------------------------------------------------------
+
+namespace {
+constexpr float kReach[4] = {13.f, 42.f, 125.f, 420.f};           // blocks
+constexpr float kTurn[4] = {0.002f, 0.003f, 0.006f, 0.012f};      // how far the light may turn before a map is drawn anew, radians
+constexpr float kStray[4] = {0.9f, 0.4f, 0.35f, 0.35f};           // how much of its margin the player may use up before
+constexpr uint32_t kPieces[4] = {1, 3, 8, 12};                    // frames it takes to draw one
+}  // namespace
+
+void Renderer::planShadows(const Scene& s) {
+    const bool jump = std::fabs(s.time - lastTime_) > 0.002, dark = !options_.shadows || sky_.strength <= 0.f, atOnce = fresh_ || jump;
+    lastTime_ = s.time;
+    if (dark || atOnce) growing_.index = -1;
+    if (growing_.index >= 0 && growing_.casters.done()) {         // finished with the last frame
+        Cascade& old = cascades_[size_t(growing_.index)];
+        spare_ = old.layer;
+        old = growing_.map;
+        growing_.index = -1;
+    }
+    int next = -1;                                                // the map that needs it most
+    float most = 1.f;
+    for (int i = 0; i < 4; ++i) {
+        Cascade& c = cascades_[size_t(i)];
+        const float reach = std::min(kReach[i], float(options_.nearChunks * kChunk));
+        c.due = false;
+        if (dark || (i > 0 && reach < kReach[i - 1] * 1.05f)) { c.valid = false; continue; }
+        float need = 1e9f - float(i);
+        if (c.valid && c.reach == reach && !atOnce) {
+            const Vec3 moved = s.eye - c.eye;
+            need = std::max(length(moved) / (kStray[i] * (c.radius - c.reach)), length(sky_.light - c.light) / kTurn[i]);
+            if (chunks_.changedSince(c.version, view_, sky_.light, c.radius)) need = std::max(need, i < 2 ? 1e6f : std::fabs(s.seconds - c.time));   // far away once a second will do
+        }
+        if (need < 1.f) continue;
+        if (atOnce || i == 0) { aim(c, i, reach, s); c.due = true; }
+        else if (growing_.index < 0 && need >= most) { most = need; next = i; }
+    }
+    if (next >= 0) {
+        growing_.index = next;
+        growing_.map = {};
+        growing_.map.layer = spare_;
+        aim(growing_.map, next, std::min(kReach[next], float(options_.nearChunks * kChunk)), s);
+        chunks_.findCasters(growing_.casters, view_, sky_.light, growing_.map.radius);
+        growing_.piece = std::max(growing_.casters.quads / kPieces[next] + 1, 20000u);
+        glClearTexSubImage(shadow_.id(), 0, 0, 0, spare_, shadow_.width, shadow_.width, 1, GL_DEPTH_COMPONENT, GL_FLOAT, nullptr);
+    }
+    for (size_t i = 0; i < 2; ++i) {
+        const bool due = cascades_[i].valid && (i == 0 || atOnce || frame_ % 2 == 0);
+        if (due || !cascades_[i].valid) live_[i] = cascades_[i];
+        live_[i].layer = kLive + int(i);
+        live_[i].due = due;
+    }
+}
+
+// The square of the world that a map shows, seen from the light. It moves by whole texels, so that edges do not swim.
+void Renderer::aim(Cascade& c, int index, float reach, const Scene& s) const {
+    c.reach = reach;
+    c.eye = s.eye;
+    c.light = sky_.light;
+    c.time = s.seconds;
+    c.version = chunks_.meshVersion();
+    c.radius = reach * 1.08f + 2.f + float(index);                // with a margin for moving on until the next one
+    c.valid = true;
+    c.texel = 2.f * c.radius / float(shadow_.width);
+    const Vec3 right = normalize(cross(Vec3{0, 0, 1}, sky_.light)), up = cross(sky_.light, right);
+    auto snapped = [&](Vec3 a) { const double d = s.eye.x * a.x + s.eye.y * a.y + s.eye.z * a.z, t = double(c.texel); return float(std::floor(d / t) * t - d); };
+    const Vec3 axis[3] = {right / c.radius, up / c.radius, sky_.light * (0.5f / (c.radius + 40.f))};
+    c.matrix = {};
+    for (int r = 0; r < 3; ++r) { c.matrix.at(0, r) = axis[r].x; c.matrix.at(1, r) = axis[r].y; c.matrix.at(2, r) = axis[r].z; }
+    c.matrix.m[12] = -snapped(right) / c.radius;
+    c.matrix.m[13] = -snapped(up) / c.radius;
+    c.matrix.m[14] = 0.5f;
+}
+
 void Renderer::drawShadows() {
     if (!options_.shadows || !world_) return;
     glEnable(GL_DEPTH_TEST);
@@ -267,23 +315,44 @@ void Renderer::drawShadows() {
     glPolygonOffset(-1.6f, -2.f);
     glClearDepth(0.0);
     for (int i = 0; i < 4; ++i) {
-        Cascade& c = cascades_[size_t(i)];
-        if (!c.valid || c.reach >= 0) continue;
-        c.reach = -c.reach;
-        if (i > 0 && c.reach <= cascades_[size_t(i - 1)].reach * 1.05f) continue;
-        shadowTarget_[i].bind(shadow_.width, shadow_.width);
+        const Cascade& c = cascades_[size_t(i)];
+        if (!c.due) continue;
+        shadowTarget_[c.layer].bind(shadow_.width, shadow_.width);
         glClear(GL_DEPTH_BUFFER_BIT);
-        shadowSolid_.use().set("uCascade", c.matrix);
-        glEnable(GL_CULL_FACE);
-        chunks_.drawShadow(ChunkRenderer::Pass::Solid, view_, sky_.light, c.reach * 1.04f + 2.f, stream_);
-        glDisable(GL_CULL_FACE);
-        textures_.colours().bind(0);
-        shadowCutout_.use().set("uCascade", c.matrix);
-        chunks_.drawShadow(ChunkRenderer::Pass::Cutout, view_, sky_.light, c.reach * 1.04f + 2.f, stream_);
-        if (i < 2) actors_.drawShadow(c.matrix, textures_.colours());
+        chunks_.findCasters(casters_, view_, sky_.light, c.radius);
+        drawShadow(c, i < 2, casters_, ~0u);
+    }
+    if (growing_.index >= 0 && !growing_.casters.done()) {
+        shadowTarget_[growing_.map.layer].bind(shadow_.width, shadow_.width);
+        drawShadow(growing_.map, growing_.index < 2, growing_.casters, growing_.piece);
+    }
+    for (size_t i = 0; i < 2; ++i) {
+        const Cascade& c = live_[i];
+        if (!c.due) continue;
+        glCopyImageSubData(shadow_.id(), GL_TEXTURE_2D_ARRAY, 0, 0, 0, cascades_[i].layer, shadow_.id(), GL_TEXTURE_2D_ARRAY, 0, 0, 0, c.layer, shadow_.width, shadow_.width, 1);
+        shadowTarget_[c.layer].bind(shadow_.width, shadow_.width);
+        actors_.drawShadow(c.matrix * Mat4::translate(view_.eye - c.eye), textures_.colours());
     }
     glDisable(GL_POLYGON_OFFSET_FILL);
 }
+
+// `detailed`: with light between the leaves, and plants.
+void Renderer::drawShadow(const Cascade& c, bool detailed, ChunkRenderer::Casters& casters, uint32_t atMost) {
+    using Pass = ChunkRenderer::Pass;
+    const Mat4 matrix = c.matrix * Mat4::translate(view_.eye - c.eye);
+    const size_t from = casters.next;
+    shadowSolid_.use().set("uCascade", matrix);
+    glEnable(GL_CULL_FACE);
+    chunks_.drawShadow(detailed ? Pass::Solid : Pass::Canopy, casters, view_, c.light, atMost, stream_);
+    glDisable(GL_CULL_FACE);
+    if (!detailed) return;
+    casters.next = from;                                          // the same ones again
+    textures_.colours().bind(0);
+    shadowCutout_.use().set("uCascade", matrix);
+    chunks_.drawShadow(Pass::Cutout, casters, view_, c.light, atMost, stream_);
+}
+
+// --- passes ----------------------------------------------------------------------------------------------------------
 
 void Renderer::drawGeometry() {
     geometry_.bind(width_, height_);
@@ -295,21 +364,35 @@ void Renderer::drawGeometry() {
     glDisable(GL_BLEND);
     if (!world_) return;
     textures_.bind();
-    glEnable(GL_CULL_FACE);
-    solid_.use();
-    chunks_.draw(ChunkRenderer::Pass::Solid, view_, stream_);
-    fading_.use();
-    chunks_.draw(ChunkRenderer::Pass::Fading, view_, stream_);
-    glDisable(GL_CULL_FACE);
-    cutout_.use();
-    chunks_.draw(ChunkRenderer::Pass::Cutout, view_, stream_);
-    glEnable(GL_CULL_FACE);
-    if (options_.farBlocks > 0) distant_.draw(view_, *world_, chunks_, stream_);
+    occlusion_.begin(chunks_.pieces() + distant_.pieces(), options_.skipHidden);
+    chunks_.collect(view_, occlusion_, stream_);
+    if (options_.farBlocks > 0) distant_.collect(view_, *world_, chunks_, chunks_.pieces(), occlusion_, stream_);
+    occlusion_.upload(stream_);
+    occlusion_.showKnown();
+    drawLand();
+    occlusion_.showNew();
+    drawLand();
     glDisable(GL_CULL_FACE);
     actors_.draw();
     specks_.drawSolid(look_);
     actors_.drawCracks();
     actors_.drawHands();
+}
+
+void Renderer::drawLand() {
+    using Pass = ChunkRenderer::Pass;
+    glEnable(GL_CULL_FACE);
+    solid_.use();
+    chunks_.draw(Pass::Solid, occlusion_);
+    fading_.use();
+    chunks_.draw(Pass::Fading, occlusion_);
+    canopy_.use();
+    chunks_.draw(Pass::Canopy, occlusion_);
+    glDisable(GL_CULL_FACE);
+    cutout_.use();
+    chunks_.draw(Pass::Cutout, occlusion_);
+    glEnable(GL_CULL_FACE);
+    distant_.draw(occlusion_);
 }
 
 void Renderer::drawClouds() {
@@ -360,12 +443,12 @@ void Renderer::drawWater() {
     depthCopy_.bind(4);
     glDisable(GL_CULL_FACE);
     water_.use().set("uLiquids", 1);
-    chunks_.draw(ChunkRenderer::Pass::Blended, view_, stream_);
+    chunks_.draw(ChunkRenderer::Pass::Blended, occlusion_);
     glEnable(GL_BLEND);
     glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
     glDepthMask(GL_FALSE);
     water_.set("uLiquids", 0);
-    chunks_.draw(ChunkRenderer::Pass::Blended, view_, stream_);
+    chunks_.draw(ChunkRenderer::Pass::Blended, occlusion_);
     specks_.drawLines(height_);
     glDisable(GL_BLEND);
     glDisable(GL_DEPTH_TEST);
@@ -417,16 +500,17 @@ void Renderer::measure() {
     std::vector<Vec4>& values = meterValues_;
     if (metered_ >= 3 && values.size() == pixels) {
         glGetNamedBufferSubData(meter_[slot].id(), 0, GLsizeiptr(pixels * 16), values.data());
-        double sum = 0, weight = 0;
+        double sum = 0, squares = 0, weight = 0;
         for (size_t i = 0; i < pixels; ++i) {
             const float x = (float(i % size_t(small.width)) + 0.5f) / float(small.width) - 0.5f, y = (float(i / size_t(small.width)) + 0.5f) / float(small.height) - 0.5f, k = std::exp(-(x * x + y * y) * 5.f);
             const float l = 0.2126f * values[i].x + 0.7152f * values[i].y + 0.0722f * values[i].z;
-            if (std::isfinite(l)) { sum += double(k) * std::log(double(l) + 1e-4); weight += double(k); }
+            if (std::isfinite(l)) { sum += double(k) * std::log(double(l) + 1e-4); squares += double(k * l * l); weight += double(k); }
         }
-        const float bright = weight > 0 ? float(std::exp(sum / weight)) : 1.f;
+        // the usual mean of the logarithms, but not so far below its bright spots that lamps in the dark would burn out
+        const float bright = weight > 0 ? float(std::max(std::exp(sum / weight), 0.35 * std::sqrt(squares / weight))) : 1.f;
         adapted_ += (bright - adapted_) * (settled_ < 12 ? 1.f : bright > adapted_ ? 0.06f : 0.025f);
         ++settled_;
-        exposure_ = 0.30f * std::pow(std::clamp(adapted_, 0.012f, 12.f), -0.62f);
+        exposure_ = 0.30f * std::pow(std::clamp(adapted_, 0.008f, 12.f), -0.62f);
     }
     if (values.size() != pixels) { values.assign(pixels, {}); for (gl::Buffer& b : meter_) b.storage(pixels * 16, nullptr, GL_CLIENT_STORAGE_BIT); metered_ = 0; }
     ++metered_;

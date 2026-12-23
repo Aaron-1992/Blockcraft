@@ -43,7 +43,7 @@ Session::Session(WorldInfo i, std::shared_ptr<const Atlas> atlas, JobSystem& job
     }
     const IVec3 spawn = info.start ? *info.start : world.generator().terrain().findSpawn();
     player.home = spawn;
-    player.body.pos = player.body.last = {spawn.x + 0.5, double(spawn.y), spawn.z + 0.5};
+    player.place({spawn.x + 0.5, double(spawn.y), spawn.z + 0.5});
     player.yaw = 0.6f;
 }
 
@@ -154,8 +154,7 @@ void Session::respawn() {
     player.pain = 0;
     player.flying = false;
     const IVec3 h = player.home;   // the bed, or where the world began
-    player.body.pos = player.body.last = {h.x + 0.5, double(h.y) + 0.6, h.z + 0.5};
-    player.body.vel = {};
+    player.place({h.x + 0.5, double(h.y) + 0.6, h.z + 0.5});
     settled_ = false;
 }
 

@@ -23,6 +23,7 @@ struct Settings {
 
     Settings();
     bool load();                    // false when there is no file yet
+    void read(std::string_view lines);   // name=value, one per line; settings that are not named stay as they are
     void save() const;
     void applyPreset(int p);
     static int guessPreset(const std::string& gpu);

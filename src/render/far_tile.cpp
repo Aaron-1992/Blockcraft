@@ -55,7 +55,9 @@ public:
         for (const TreeSpot& t : trees_) crown(t, &Cell::wood);
         for (const TreeSpot& t : islandTrees_) crown(t, &Cell::islandWood);
         tops();
-        for (int z = 0; z < n; ++z) for (int x = 0; x < n; ++x) { walls(x, z); if (cell(x, z).c.hasIsland()) island(x, z); }
+        for (int z = 0; z < n; ++z) for (int x = 0; x < n; ++x) { walls(x, z, 4); walls(x, z, 5); }   // in the order in which they can be joined
+        for (int x = 0; x < n; ++x) for (int z = 0; z < n; ++z) { walls(x, z, 0); walls(x, z, 1); }
+        for (int z = 0; z < n; ++z) for (int x = 0; x < n; ++x) if (cell(x, z).c.hasIsland()) island(x, z);
         FarTile out;
         size_t total = 0;
         for (const auto& s : sides_) total += s.size();
@@ -215,6 +217,22 @@ private:
     void put(int x, int z, int face, int across, int along, int top, int wall, uint32_t flags, uint32_t colour, uint32_t normal, float ao) {
         sides_[size_t(face)].push_back({uint32_t(x) | uint32_t(z) << 7 | uint32_t(face) << 14 | uint32_t(across) << 17 | uint32_t(along) << 24, uint32_t(top) | uint32_t(wall) << 10 | flags << 20, colour, normal | uint32_t(ao * 255.f) << 16});
     }
+    // A piece of wall, joined to the one beside it if they look the same.
+    void wall(int x, int z, int face, int top, int bottom, uint32_t flags, uint32_t colour, uint32_t normal, float ao) {
+        std::vector<FarQuad>& side = sides_[size_t(face)];
+        put(x, z, face, 1, 1, top, top - bottom, flags, colour, normal, ao);
+        const FarQuad q = side.back();
+        const int shift = face >= 4 ? 17 : 24;   // of the length: walls run along x or along z
+        for (size_t back = 2; back <= 6 && back <= side.size(); ++back) {
+            FarQuad& o = side[side.size() - back];
+            if (o.height != q.height || o.colour != q.colour || o.normal != q.normal) continue;
+            const uint32_t length = o.place >> shift & 127, next = o.place + (face >= 4 ? length : length << 7);
+            if ((next & 0x1FFFF) != (q.place & 0x1FFFF)) continue;
+            o.place += 1u << shift;
+            side.pop_back();
+            return;
+        }
+    }
     static uint32_t normalOf(const Cell& c) {
         const Vec3 v = normalize(Vec3{-c.slopeX, 1.f, -c.slopeZ});
         auto q = [](float f) { return uint32_t(uint8_t(int8_t(std::lround(f * 12.f) * 10))); };   // coarse, so that flat land merges
@@ -250,27 +268,28 @@ private:
             }
     }
 
-    // Walls down to lower neighbours; at the rim a little further, because the tile next door may be coarser.
-    void walls(int x, int z) {
+    // The wall down to a lower neighbour; at the rim a little further, because the tile next door may be coarser.
+    void walls(int x, int z, int f) {
         const Cell& c = cell(x, z);
         const uint32_t normal = normalOf(c);
-        for (const int f : {0, 1, 4, 5}) {
-            const int nx = x + kFaceX[f], nz = z + kFaceZ[f];
-            const Cell& o = cell(nx, nz);
-            const int hang = nx < 0 || nz < 0 || nx >= n || nz >= n ? step_ * 2 + 2 : 0;
-            if (c.wood.top > 0) {   // leaves next to leaves only show where they stand higher
-                const int from = o.wood.top > 0 && o.wood.foot <= c.wood.foot ? o.wood.top + 1 : 0, foot = std::max(c.wood.foot, std::max(from, o.surface + 1) - hang);
-                if (foot <= c.wood.top) put(x, z, f, 1, 1, c.wood.top + 1, c.wood.top + 1 - foot, 0, packColour(c.wood.colour * 0.72f, 0.9f), normal, 0.7f);
-            }
-            const int top = c.surface + 1, bottom = std::max(o.surface + 1 - hang, 0);
-            if (bottom >= top) continue;
-            if (c.flags & 1) { put(x, z, f, 1, 1, top, top - bottom, 1, packColour(c.sideColour, c.rough), normal, 0.8f); continue; }
-            const int soil = std::max(bottom, top - 1 - step_ / 2), band = std::max(6, step_ * 2);
-            put(x, z, f, 1, 1, top, top - soil, c.flags, packColour(c.sideColour, 0.9f), normal, 0.9f);
-            for (int y = soil; y > bottom; y -= band) {
-                const int low = std::max(bottom, y - band);
-                put(x, z, f, 1, 1, y, y - low, 0, packColour(strata(c, low, y), 0.9f), normal, 0.85f);
-            }
+        const int nx = x + kFaceX[f], nz = z + kFaceZ[f];
+        const Cell& o = cell(nx, nz);
+        const int hang = nx < 0 || nz < 0 || nx >= n || nz >= n ? step_ * 2 + 2 : 0;
+        if (c.wood.top > 0) {   // leaves next to leaves only show where they stand higher
+            const int from = o.wood.top > 0 && o.wood.foot <= c.wood.foot ? o.wood.top + 1 : 0, foot = std::max(c.wood.foot, std::max(from, o.surface + 1) - hang);
+            if (foot <= c.wood.top) wall(x, z, f, c.wood.top + 1, foot, 0, packColour(c.wood.colour * 0.72f, 0.9f), normal, 0.7f);
+        }
+        const int top = c.surface + 1, bottom = std::max(o.surface + 1 - hang, 0);
+        if (bottom >= top) return;
+        if (c.flags & 1) return wall(x, z, f, top, bottom, 1, packColour(c.sideColour, c.rough), normal, 0.8f);
+        const int soil = 1 + step_ / 2, band = std::max(8, step_ * 2);   // the shader knows how deep the soil is, too
+        if (top - bottom <= soil) return wall(x, z, f, top, bottom, c.flags, packColour(c.sideColour, 0.9f), normal, 0.9f);
+        int low = std::max(bottom, top - soil - band);
+        const uint32_t upper = packColour(c.sideColour, 0), half = (upper >> 3 & 31) | (upper >> 10 & 63) << 5 | (upper >> 19 & 31) << 11;
+        wall(x, z, f, top, low, c.flags | 4, packColour(strata(c, low, top - soil), 0) | half << 24, normal | half >> 8 << 24, 0.87f);
+        for (int y = low; y > bottom; y = low) {
+            low = std::max(bottom, y - band);
+            wall(x, z, f, y, low, 0, packColour(strata(c, low, y), 0.9f), normal, 0.85f);
         }
     }
 

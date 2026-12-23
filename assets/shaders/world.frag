@@ -1,3 +1,4 @@
+// Everything made of blocks. CUTOUT: leaves with holes, plants; CANOPY: leaves far away, without holes; FADING: chunks that appear.
 #include "common.glsl"
 #include "material.glsl"
 
@@ -58,8 +59,13 @@ void main() {
 #endif
 #endif
     vec4 c = read(tColour, p, i.layer);
+#if defined(CUTOUT) || defined(CANOPY)
+    if (c.a < 0.5) {   // the holes in a canopy fill with shade as it gets further away
 #ifdef CUTOUT
-    if (c.a < 0.5) discard;
+        if ((i.style >> 21 & 3u) == 0u || dither(gl_FragCoord.xy, 9.0) >= smoothstep(44.0, 62.0, length(i.position))) discard;
+#endif
+        c.rgb *= 0.35;
+    }
     c.rgb *= i.tint;
 #else
     if ((i.style >> 19 & 3u) != 0u) c.rgb *= mix(vec3(1.0), i.tint, c.a);   // alpha says how much of the colour of the land a texel takes

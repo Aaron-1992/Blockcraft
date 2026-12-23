@@ -56,7 +56,7 @@ struct Visitor {
 };
 void visit(Settings& s, const Visitor& f) {
     f("preset", s.preset); f("tuning", s.tuning);
-    f("view_chunks", s.graphics.nearChunks); f("view_far_blocks", s.graphics.farBlocks); f("far_detail", s.graphics.farDetail); f("render_scale", s.graphics.renderScale);
+    f("view_chunks", s.graphics.nearChunks); f("view_far_blocks", s.graphics.farBlocks); f("far_detail", s.graphics.farDetail); f("skip_hidden", s.graphics.skipHidden); f("render_scale", s.graphics.renderScale);
     f("shadows", s.graphics.shadows); f("clouds", s.graphics.clouds); f("mist", s.graphics.mist); f("reflections", s.graphics.reflections); f("parallax", s.graphics.parallax);
     f("smoothing", s.graphics.smoothing); f("bushy_leaves", s.graphics.bushyLeaves); f("bloom", s.graphics.bloom); f("swaying_plants", s.graphics.sway); f("gamma", s.graphics.gamma);
     f("field_of_view", s.fov); f("sensitivity", s.sensitivity); f("interface_scale", s.scale); f("volume", s.volume); f("music", s.music);
@@ -68,9 +68,13 @@ void visit(Settings& s, const Visitor& f) {
 
 bool Settings::load() {
     const auto file = readFile(userDataDir() / "settings.txt");
-    if (!file) return false;
+    if (file) read({reinterpret_cast<const char*>(file->data()), file->size()});
+    return file.has_value();
+}
+
+void Settings::read(std::string_view lines) {
     std::map<std::string, std::string> values;
-    std::istringstream in(std::string(file->begin(), file->end()));
+    std::istringstream in{std::string(lines)};
     for (std::string line; std::getline(in, line);)
         if (const size_t at = line.find('='); at != std::string::npos) values[line.substr(0, at)] = line.substr(at + 1);
     visit(*this, {&values, false});
@@ -79,7 +83,6 @@ bool Settings::load() {
     limit(graphics.shadows, 0, 3); limit(graphics.clouds, 0, 2); limit(graphics.gamma, 1.5f, 3.f);
     limit(fov, 40.f, 110.f); limit(sensitivity, 0.05f, 5.f); limit(scale, 0.6f, 1.6f); limit(volume, 0.f, 1.f); limit(music, 0.f, 1.f);
     for (int& k : keys) limit(k, 0, 1099);
-    return true;
 }
 
 void Settings::save() const {

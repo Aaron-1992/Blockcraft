@@ -47,7 +47,7 @@ const Model& Models::block(BlockState s, bool whole) {
     if (it != blocks_.end()) return it->second;
     const SectionMesh mesh = buildBlockModel(s, whole);
     Model m;
-    m.solids = mesh.start[SectionMesh::Cutout];
+    m.solids = mesh.start[SectionMesh::LeavesFirst];
     m.cutouts = uint32_t(mesh.quads.size()) - m.solids;
     m.solid = append(mesh.quads, 0, m.solids);
     m.cutout = append(mesh.quads, m.solids, mesh.quads.size());

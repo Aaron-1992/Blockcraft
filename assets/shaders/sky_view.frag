@@ -32,7 +32,7 @@ void main() {
         light += part * uMoonPower * (texture(tTransmittance, atMoon).rgb * (air.rayleigh * rayleighPhase(cm) + air.mie * miePhase(cm)) + texture(tMultiple, atMoon).rgb * (air.rayleigh + air.mie));
         through *= stepped;
     }
-    light += vec3(0.0030, 0.0042, 0.0075) * (0.6 + 0.4 * smoothstep(-0.1, 0.6, dir.y));   // airglow: nights are never black
+    light += vec3(0.0066, 0.0096, 0.0175) * (0.6 + 0.4 * smoothstep(-0.1, 0.6, dir.y));   // airglow: nights are never black
     float grey = luma(light);
     vec3 overcast = vec3(0.92, 0.97, 1.04) * mix(grey, luma(uSunPower) * 0.028 * max(uSun.w, 0.004), 0.7) * (0.75 + 0.45 * smoothstep(-0.1, 0.9, dir.y));
     light = mix(light, overcast, uLightColour.w * 0.93);

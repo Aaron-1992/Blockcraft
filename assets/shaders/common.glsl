@@ -7,6 +7,7 @@ layout(std140, binding = 0) uniform Frame {
     mat4 uShadow[4];       // to shadow map coordinates, 0..1
     vec4 uShadowFar;       // reach of each cascade
     vec4 uShadowTexel;     // blocks per texel of each cascade
+    vec4 uShadowLayer;     // where in the texture it is
     ivec4 uCamera;         // the block the camera is in; w = frame number
     vec4 uCameraFract;     // the rest of its position; w = seconds, for waves and wind
     vec4 uSun;             // direction; w = how much it is day, 0..1

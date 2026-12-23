@@ -35,6 +35,16 @@ bool Script::step(App& app) {
     for (const int k : release_) { in.held[size_t(k)] = false; in.released[size_t(k)] = true; }
     release_.clear();
     if (wait_ > 0) { --wait_; return true; }
+    if (measuring_) {
+        std::printf("  %.1f ms per picture", (Window::time() - measured_) * 1000 / measuring_);
+        for (const auto& [name, mean] : app.timer().results()) {
+            std::printf(", %s %.1f", name.c_str(), double(mean.ms));
+            if (mean.triangles > 1000) std::printf(" (%.0fk triangles)", double(mean.triangles / 1000));
+        }
+        std::printf("\n");
+        std::fflush(stdout);
+        measuring_ = 0;
+    }
     if (Window::time() < until_) return true;
     while (at_ < lines_.size()) {
         std::istringstream words(lines_[at_]);
@@ -62,13 +72,14 @@ bool Script::step(App& app) {
         } else if (what == "text") { std::getline(words >> std::ws, a); for (const char c : a) in.text += char32_t(uint8_t(c)); return true; }
         else if (what == "scroll") { words >> in.scroll; return true; }
         else if (what == "shot") { words >> a; app.wantPicture(a); return true; }
+        else if (what == "measure") { words >> measuring_; app.timer().enabled = true; app.timer().restart(); measured_ = Window::time(); wait_ = measuring_ - 1; return true; }
         else if (what == "settle") { float seconds = 60; words >> seconds; app.settle(seconds); }
         else if (what == "print") { if (s) for (const std::string& l : app.details()) std::printf("  %s\n", l.c_str()); }
         else if (what == "quality") { words >> a; for (int k = 0; k < 4; ++k) { std::string n = Settings::kPresets[k]; n[0] = char(n[0] + 32); if (n == a) app.settings().applyPreset(k); } app.applySettings(); }
-        else if (what == "view") { words >> app.settings().graphics.nearChunks >> app.settings().graphics.farDetail; app.applySettings(); }
+        else if (what == "set") { std::string value; words >> a >> value; app.settings().read(a + "=" + value); app.applySettings(); }
         else if (!s) { std::printf("'%s' needs a world\n", what.c_str()); result_ = 1; }
         else if (what == "look") { float y = 0, p = 0; words >> y >> p; s->player.yaw = radians(y); s->player.pitch = radians(p); }
-        else if (what == "tp") { DVec3 p; words >> p.x >> p.y >> p.z; s->player.body.pos = s->player.body.last = p; s->player.body.vel = {}; }
+        else if (what == "tp") { DVec3 p; words >> p.x >> p.y >> p.z; s->player.place(p); }
         else if (what == "time") words >> s->time;
         else if (what == "weather") { words >> a; Weather& w = s->weather; w.rainy = a != "clear"; w.stormy = a == "storm"; w.rain = w.overcast = w.wetness = w.rainy ? 1.f : 0.f; w.left = 20000; }
         else if (what == "give") { int n = 1; words >> a >> n; if (!item(a)) { std::printf("There is no item %s\n", a.c_str()); result_ = 1; } else s->player.inventory.add(stackOf(a, n)); }
@@ -83,6 +94,7 @@ bool Script::step(App& app) {
             words >> a;
             bool holds = a == "alive" ? !s->player.dead() : a == "dead" ? s->player.dead() : false;
             if (a == "holding") { std::string n; words >> n; holds = s->player.inventory.count(item(n)) > 0; }
+            if (a == "aiming") { std::string n; words >> n; holds = s->player.target && blockOf(s->player.target->state).name == n; }
             if (!holds) { std::printf("Not as expected: %s\n", lines_[at_ - 1].c_str()); result_ = 1; }
         } else { std::printf("Unknown command: %s\n", what.c_str()); result_ = 1; }
     }

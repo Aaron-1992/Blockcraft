@@ -17,10 +17,10 @@ struct BlockColours {
 };
 
 struct FarQuad {
-    uint32_t place;     // x 7, z 7, face 3, extents 7 + 7: in cells
-    uint32_t height;    // top 10, wall height 10, flags 4: 1 water, 2 glows
-    uint32_t colour;    // sRGB, roughness
-    uint32_t normal;    // x and z of the slope, signed bytes; occlusion; free
+    uint32_t place;     // x 7, z 7, face 3, extents along x and z 7 + 7: in cells
+    uint32_t height;    // top 10, wall height 10, flags 4: 1 water, 2 glows, 4 a wall with soil on top
+    uint32_t colour;    // sRGB, roughness; with soil: roughness is the first half of its colour
+    uint32_t normal;    // x and z of the slope, signed bytes; occlusion; second half of the colour of the soil (5 6 5)
 };
 
 struct FarTile {

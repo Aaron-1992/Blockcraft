@@ -45,6 +45,7 @@ public:
     void enter(const WorldInfo& w, std::shared_ptr<const Atlas> known = nullptr, std::unique_ptr<PlanetTask> running = nullptr);
     void applySettings();
     void settle(float seconds);      // builds what can be seen from here, without drawing
+    gl::Timer& timer() { return renderer_->timer; }
     std::vector<std::string> details() const;
 
 private:

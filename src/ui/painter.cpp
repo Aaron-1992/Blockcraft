@@ -67,9 +67,7 @@ void Painter::loadFont() {
     uint8_t* px = png ? stbi_load_from_memory(png->data(), int(png->size()), &w, &h, &n, 1) : nullptr;
     if (!px || !table) { logf("The font is missing"); w = h = 1; }
     font_.make2D(GL_R8, w, h);   // one texel per dot; the shader keeps their edges sharp
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     if (px) glTextureSubImage2D(font_.id(), 0, 0, 0, w, h, GL_RED, GL_UNSIGNED_BYTE, px);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
     stbi_image_free(px);
     std::string word;
     table >> word >> fontEm_;

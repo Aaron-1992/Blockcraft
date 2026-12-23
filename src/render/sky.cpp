@@ -36,7 +36,7 @@ SkyState skyAt(double time, float overcast) {
     s.day = smoothstep(-0.10f, 0.16f, s.sun.y);
     s.stars = smoothstep(-0.05f, -0.22f, s.sun.y);
     s.sunPower = Vec3{1.f, 0.97f, 0.93f} * 21.f;
-    s.moonPower = Vec3{0.72f, 0.84f, 1.10f} * (0.045f + 0.15f * s.phase);
+    s.moonPower = Vec3{0.72f, 0.84f, 1.10f} * (0.14f + 0.30f * s.phase);
     const float bySun = smoothstep(-0.015f, 0.045f, s.sun.y), byMoon = smoothstep(-0.02f, 0.10f, s.moon.y) * smoothstep(-0.06f, -0.14f, s.sun.y);
     const bool sunRules = s.sun.y > -0.03f;
     s.light = sunRules ? s.sun : s.moon;

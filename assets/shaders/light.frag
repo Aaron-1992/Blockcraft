@@ -131,12 +131,11 @@ void main() {
     light += shine * image;
 
     // --- lamps
-    vec3 lamp = l.rgb * l.rgb * (0.25 + 1.9 * l.rgb * l.rgb) * 1.15;
-    if (uHand.w > 0.0) lamp += uHand.rgb * sq(max(0.0, 1.0 - away / uHand.w)) * (0.35 + 0.65 * max(dot(n, v), 0.0)) * 1.4;
-    light += (m.albedo * (0.6 + 0.4 * ao) + shine * 0.35) * lamp * ao;
-    light += m.albedo * vec3(0.0045, 0.0050, 0.0062) * ao;   // so that the darkest cave still has shapes
+    vec3 lamp = lampLight(l.rgb, away, max(dot(n, v), 0.0));
+    light += (m.albedo * (0.6 + 0.4 * ao) + shine * 0.35) * lamp * ao * (1.0 - m.glow);
+    light += m.albedo * vec3(0.0100, 0.0110, 0.0135) * ao;   // so that the darkest cave still has shapes
     vec3 own = m.metal ? m.f0 : m.albedo;
-    light += own * m.glow * m.glow * 5.5;
+    light += own * m.glow * m.glow * min(3.5, 1.5 / uExposure.x);   // what glows keeps its colour however well the eye sees in the dark
 
     oColour = vec4(throughAir(light, dir, away, vUv), 1.0);
 }
