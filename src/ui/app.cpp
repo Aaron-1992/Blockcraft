@@ -28,7 +28,10 @@ App::App(const StartOptions& o) : start_(o) {
     config.vsync = settings_.vsync;
     config.headless = o.headless;
     window_ = std::make_unique<Window>(config);
-    if (!window_->ok() || !gl::init(o.verbose)) return;
+    if (!window_->ok() || !gl::init(o.verbose)) {
+        problem_ = "Blockcraft needs a graphics card and a driver with OpenGL 4.5.\n\nA newer driver from the maker of the card may help.";
+        return;
+    }
     gpu_ = reinterpret_cast<const char*>(glGetString(GL_RENDERER));
     logf("Blockcraft %s on %s", kVersionName, gpu_.c_str());
     if (!known) settings_.applyPreset(Settings::guessPreset(gpu_));
@@ -48,7 +51,7 @@ App::App(const StartOptions& o) : start_(o) {
         }
     }
     applySettings();
-    ok_ = true;
+    if (gl::brokenShaders()) problem_ = "The graphics driver does not accept a part of the picture.\n\nWhat it says is written in " + utf8(userDataDir() / "log.txt");
 }
 
 App::~App() {
@@ -133,23 +136,28 @@ void App::frame(float dt) {
             case Menus::Wish::None: break;
         }
     }
-    if (window_->input.hit(settings_.keys[size_t(Action::Screenshot)]) && !menus_->capturing() && !container_.typing()) {
+    if (window_->input.hit(settings_.keys[size_t(Action::Screenshot)]) && !menus_->capturing() && !ui_->typing()) {
         char name[64];
         std::snprintf(name, sizeof name, "%lld_%d.png", static_cast<long long>(std::time(nullptr)), ++shotNumber_);
         const auto folder = userDataDir() / "screenshots";
         std::error_code ec;
         std::filesystem::create_directories(folder, ec);
-        if (savePicture((folder / name).string()) && session_) session_->say("Saved to " + (folder / name).string());
+        if (savePicture(folder / name) && session_) session_->say("Saved to " + utf8(folder / name));
     }
     ui_->end();
     painter_->end(renderer_->stream());
     renderer_->endFrame();
+    if (const std::string file = std::exchange(wantedPicture_, {}); !file.empty()) {
+        const bool good = savePicture(file);
+        std::printf("%s%s\n", good ? "" : "Cannot write ", file.c_str());
+    }
 }
 
 // --- entering and leaving a world ------------------------------------------------------------------------------------
 
 void App::enter(const WorldInfo& w, std::shared_ptr<const Atlas> known, std::unique_ptr<PlanetTask> running) {
     leave();
+    ui_->stopTyping();
     loading_ = std::make_unique<Loading>();
     loading_->info = w;
     place_ = Place::Loading;
@@ -366,9 +374,9 @@ void App::play(float dt) {
         hud_.draw(*painter_, s, dt, camera_ == 0, showDetails_ ? &lines : nullptr);
     }
     if (over_ == Over::Container) {
-        const bool typing = container_.typing();
+        const bool typing = ui_->typing();
         const bool leaveIt = in.hit(GLFW_KEY_ESCAPE) || (!typing && hit(Action::Inventory));
-        if (leaveIt || !container_.draw(*ui_, s)) { container_.close(s); over_ = Over::None; in.consume(GLFW_KEY_ESCAPE); }
+        if (leaveIt || !container_.draw(*ui_, s)) { container_.close(s); ui_->stopTyping(); over_ = Over::None; in.consume(GLFW_KEY_ESCAPE); }
     }
     tune(dt);
 }
@@ -422,15 +430,15 @@ void App::settle(float seconds) {
     }
 }
 
-bool App::savePicture(const std::string& file) {
+bool App::savePicture(const std::filesystem::path& file) {
     const int w = window_->width, h = window_->height;
     std::vector<uint8_t> px(size_t(w) * size_t(h) * 3);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
-    glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glReadPixels(0, 0, w, h, GL_RGB, GL_UNSIGNED_BYTE, px.data());
-    glPixelStorei(GL_PACK_ALIGNMENT, 4);
     stbi_flip_vertically_on_write(1);
-    return stbi_write_png(file.c_str(), w, h, 3, px.data(), w * 3) != 0;
+    Bytes png;
+    stbi_write_png_to_func([](void* to, void* data, int size) { auto* p = static_cast<uint8_t*>(data); static_cast<Bytes*>(to)->insert(static_cast<Bytes*>(to)->end(), p, p + size); }, &png, w, h, 3, px.data(), w * 3);
+    return !png.empty() && writeFile(file, png);
 }
 
 std::vector<std::string> App::details() const {

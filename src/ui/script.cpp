@@ -61,7 +61,7 @@ bool Script::step(App& app) {
             return true;
         } else if (what == "text") { std::getline(words >> std::ws, a); for (const char c : a) in.text += char32_t(uint8_t(c)); return true; }
         else if (what == "scroll") { words >> in.scroll; return true; }
-        else if (what == "shot") { words >> a; if (!app.savePicture(a)) result_ = 1; else std::printf("%s\n", a.c_str()); }
+        else if (what == "shot") { words >> a; app.wantPicture(a); return true; }
         else if (what == "settle") { float seconds = 60; words >> seconds; app.settle(seconds); }
         else if (what == "print") { if (s) for (const std::string& l : app.details()) std::printf("  %s\n", l.c_str()); }
         else if (what == "quality") { words >> a; for (int k = 0; k < 4; ++k) { std::string n = Settings::kPresets[k]; n[0] = char(n[0] + 32); if (n == a) app.settings().applyPreset(k); } app.applySettings(); }

@@ -150,7 +150,7 @@ Audio::Audio(JobSystem& jobs, const fs::path& assets, bool silent) : state_(std:
     std::error_code ec;
     size_t found = 0;
     for (const auto& e : fs::directory_iterator(assets / "sounds", ec)) {
-        const std::string stem = e.path().stem().string();
+        const std::string stem = utf8(e.path().stem());
         if (e.path().extension() != ".ogg") continue;
         const std::string name = stem.substr(0, stem.rfind('_'));
         s.clips[name].push_back(nullptr);
@@ -160,7 +160,7 @@ Audio::Audio(JobSystem& jobs, const fs::path& assets, bool silent) : state_(std:
             int channels = 0, rate = 0;
             short* px = nullptr;
             const int n = bytes ? stb_vorbis_decode_memory(bytes->data(), int(bytes->size()), &channels, &rate, &px) : 0;
-            if (n <= 0) { logf("Cannot read %s", file.string().c_str()); return; }
+            if (n <= 0) { logf("Cannot read %s", utf8(file).c_str()); return; }
             auto c = std::make_shared<Clip>();
             c->rate = float(rate);
             c->samples.resize(size_t(n));
@@ -174,9 +174,9 @@ Audio::Audio(JobSystem& jobs, const fs::path& assets, bool silent) : state_(std:
     jobs.submit(2.f, [state = state_, folder = assets / "music"] {
         std::error_code error;
         for (const auto& e : fs::directory_iterator(folder, error))
-            if (auto bytes = e.path().extension() == ".ogg" ? readFile(e.path()) : std::nullopt) { std::lock_guard lock(state->mutex); state->jukebox.add(e.path().stem().string(), std::move(*bytes)); }
+            if (auto bytes = e.path().extension() == ".ogg" ? readFile(e.path()) : std::nullopt) { std::lock_guard lock(state->mutex); state->jukebox.add(utf8(e.path().stem()), std::move(*bytes)); }
     });
-    if (!found) logf("No sounds in %s", (assets / "sounds").string().c_str());
+    if (!found) logf("No sounds in %s", utf8(assets / "sounds").c_str());
     if (silent) return;
     ma_device_config config = ma_device_config_init(ma_device_type_playback);
     config.playback.format = ma_format_f32;

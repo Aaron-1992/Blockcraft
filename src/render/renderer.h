@@ -86,7 +86,6 @@ private:
     void buildCloudNoise();
     void buildLandMap(const Atlas& atlas);
 
-    JobSystem& jobs_;
     GraphicsOptions options_;
     World* world_ = nullptr;
     Textures textures_;

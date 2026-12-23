@@ -83,7 +83,7 @@ bool Textures::load() {
         std::vector<std::string> names;
         std::error_code ec;
         for (const auto& e : fs::directory_iterator(root / folder, ec)) {
-            const std::string s = e.path().stem().string();
+            const std::string s = utf8(e.path().stem());
             if (e.path().extension() == ".png" && !s.ends_with("_n") && !s.ends_with("_s")) names.push_back(std::string(folder) + "/" + s);
         }
         std::sort(names.begin(), names.end());

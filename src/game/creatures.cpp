@@ -152,7 +152,7 @@ bool Creatures::offer(Session& s, uint32_t id, ItemStack& hand) {
         m->shorn = m->keep = true;
         s.drop(stackOf("white_wool", rng_.range(1, 3)), m->body.middle());
         s.sound({.cue = Cue::Snap, .pos = m->body.middle()});
-        ++hand.wear;
+        if (!s.player.creative() && ++hand.wear >= i.durability) hand = {};
         return true;
     }
     if (!likes(speciesOf(m->kind), hand.item) || (m->love > 0 && m->health >= speciesOf(m->kind).health)) return false;

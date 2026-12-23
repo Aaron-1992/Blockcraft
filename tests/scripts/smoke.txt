@@ -1,0 +1,52 @@
+# A short tour that touches every part of the picture and most of the game; tests/play_windows.py runs it.
+frametime 0.05
+quality low
+wait 5
+shot title.png
+world 7 creative
+until playing
+time 0.40
+weather clear
+settle 90
+look 60 -10
+wait 6
+shot spawn.png
+# up high, over land that is drawn from far away
+tp 24379 330 25657
+look 110 -12
+settle 90
+wait 6
+shot far.png
+print
+# at the pace of the game: dig, eat, meet an animal, stand in the rain
+mode survival
+tp 24379 200 25657
+settle 60
+wait 40
+give stone_pickaxe
+give bread 4
+spawn sheep
+weather rain
+look 60 30
+key left down
+wait 60
+key left up
+wait 4
+shot dig.png
+key e
+wait 3
+shot bag.png
+key e
+wait 3
+time 0.95
+weather clear
+look 60 5
+wait 20
+shot night.png
+quality medium
+settle 60
+time 0.33
+wait 12
+shot medium.png
+expect alive
+print

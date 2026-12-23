@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "core/files.h"
 #include "core/log.h"
 #include "game/recipes.h"
 #include "world/shapes.h"
@@ -396,7 +397,7 @@ void Session::save(bool wait) {
     out.put(uint32_t(drops.size()));
     for (const Drop& d : drops) { putStack(out, d.stack); out.put(d.body.pos); out.put(int32_t(d.age)); }
     info.mode = player.mode;
-    if (!writeWorld(info, out.bytes)) { logf("The world could not be saved to %s", info.folder.string().c_str()); say("The world could not be saved. Is the disk full?"); }
+    if (!writeWorld(info, out.bytes)) { logf("The world could not be saved to %s", utf8(info.folder).c_str()); say("The world could not be saved. Is the disk full?"); }
     world.saveAll(wait);
 }
 

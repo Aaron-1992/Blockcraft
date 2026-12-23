@@ -82,7 +82,7 @@ WorldInfo newWorld(const std::string& name, const std::string& seed, GameMode mo
     w.folder = worldsFolder() / plain;
     for (int k = 2; fs::exists(w.folder, ec); ++k) w.folder = worldsFolder() / (plain + "_" + std::to_string(k));
     fs::create_directories(w.folder, ec);
-    if (ec) logf("Cannot make %s: %s", w.folder.string().c_str(), ec.message().c_str());
+    if (ec) logf("Cannot make %s: %s", utf8(w.folder).c_str(), ec.message().c_str());
     writeWorld(w, {});
     return w;
 }

@@ -41,10 +41,11 @@ void Models::measure(Model& m, const std::vector<Quad>& quads) const {
     if (quads.empty()) { m.low = {}; m.high = {1, 1, 1}; }
 }
 
-const Model& Models::block(BlockState s) {
-    const auto it = blocks_.find(s);
+const Model& Models::block(BlockState s, bool whole) {
+    const uint32_t key = uint32_t(s) << 1 | uint32_t(whole);
+    const auto it = blocks_.find(key);
     if (it != blocks_.end()) return it->second;
-    const SectionMesh mesh = buildBlockModel(s);
+    const SectionMesh mesh = buildBlockModel(s, whole);
     Model m;
     m.solids = mesh.start[SectionMesh::Cutout];
     m.cutouts = uint32_t(mesh.quads.size()) - m.solids;
@@ -52,7 +53,7 @@ const Model& Models::block(BlockState s) {
     m.cutout = append(mesh.quads, m.solids, mesh.quads.size());
     measure(m, mesh.quads);
     for (const FaceTexture& f : blockOf(s).faces) if (f.tint != Tint::None) m.tint = f.tint;
-    return blocks_.emplace(s, m).first->second;
+    return blocks_.emplace(key, m).first->second;
 }
 
 const Model& Models::box(int w, int h, int d, int layer, int front) {

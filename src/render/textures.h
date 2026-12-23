@@ -1,5 +1,5 @@
 // All 16 x 16 pictures of blocks, items and creatures in three texture arrays: colour, normal + occlusion + height, and
-// the labPBR surface values. docs/TEXTURES.md describes the files.
+// the labPBR surface values. tools/textures/core.py describes the files.
 #pragma once
 #include <array>
 #include <string>

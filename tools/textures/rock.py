@@ -245,13 +245,14 @@ def smooth_stone(name):
 
 @texture("chiseled_stone_bricks")
 def chiseled(name):
-    """a tree in relief on a cut slab"""
+    """a flower of four petals in a ring, in relief on a cut slab"""
     color, h, g = stone(seed_of("stone") + 2)
-    r = np.maximum(np.abs(X * T - 8), np.abs(Y * T - 8))
+    x, y = X * T - 8, Y * T - 8
+    r, away = np.maximum(np.abs(x), np.abs(y)), np.hypot(x, y)
     groove = smooth(0.55, 0.1, np.abs(r - 7.0))
-    half = [(8, 11.2, 4.4, 8.6), (4.4, 8.6, 4.4, 5.4), (8, 7.6, 6.2, 5.8), (6.2, 5.8, 6.2, 3.6), (8, 12.6, 5.0, 12.6)]
-    d = strokes([(8, 3.2, 8, 12.6)] + half + [(16 - a, b, 16 - c, e) for a, b, c, e in half])
-    figure = smooth(0.75, 0.35, d)
+    u, v = np.maximum(np.abs(x), np.abs(y)), np.minimum(np.abs(x), np.abs(y))    # one petal, turned to all four sides
+    petal = smooth(0.25, -0.25, v - 1.45 * np.sin(np.pi * np.clip((u - 0.9) / 3.4, 0, 1)) ** 0.8) * (u > 0.9)
+    figure = np.maximum.reduce([petal * (1 - 0.35 * smooth(0.45, 0.1, v)), smooth(0.95, 0.55, away), smooth(0.62, 0.3, np.abs(away - 5.5))])
     ground = smooth(6.5, 6.2, r) * (1 - figure)
     c = color * (1 - 0.34 * ground - 0.5 * groove + 0.10 * figure)[..., None]
     return Material(c, 0.3 * h + 0.9 * figure - 0.5 * ground - 0.8 * groove, 0.3)
@@ -409,42 +410,45 @@ def ash(name):
 
 
 # --- ores -------------------------------------------------------------------------------------------------------------
-ORES = {  # colours, gloss, f0 or metal, glow
-    "coal": (("101114", "1f2126", "3a3d45"), 0.55, 0.05, None, 0),
-    "copper": (("7a3b20", "c2683a", "eda06a", "5fa387"), 0.62, None, "copper", 0),
-    "iron": (("8a6a55", "c79c7e", "e8c7ac"), 0.50, None, "iron", 0),
-    "gold": (("a8741a", "ebb93a", "ffe98a"), 0.78, None, "gold", 0),
-    "lapis": (("12266e", "2446b0", "5b80dc"), 0.45, 0.05, None, 0),
-    "ruby": (("5e0716", "b3122d", "f2566a"), 0.88, 0.08, None, 0.05),
-    "emerald": (("05522c", "17a35a", "7cf0ae"), 0.90, 0.06, None, 0.04),
-    "diamond": (("2b8d95", "63d6da", "e2ffff"), 0.95, 0.17, None, 0.05),
+ORES = {  # colours; gloss; f0 or metal; glow; grains across the texture and how far they keep to the seam
+    "coal": (("0d0e11", "1d1f24", "34373f", "565a64"), 0.52, 0.05, None, 0, 7, 1.75),
+    "copper": (("6f3a22", "b0603a", "dd9064", "6fa58c"), 0.60, None, "copper", 0, 9, 1.35),
+    "iron": (("7d5d49", "b58a6d", "d9b498", "f0dac6"), 0.50, None, "iron", 0, 9, 1.35),
+    "gold": (("8d6118", "d3a033", "f3cf5c", "fff2b0"), 0.76, None, "gold", 0, 11, 0.95),
+    "lapis": (("142a6b", "2747a6", "4a70cf", "86a4ec"), 0.45, 0.05, None, 0, 12, 1.75),
+    "ruby": (("56091a", "a01730", "d83a52", "ffa0a8"), 0.88, 0.08, None, 0.05, 8, 0.95),
+    "emerald": (("0a4f2f", "1d8f55", "45c985", "b0f7d0"), 0.90, 0.06, None, 0.04, 8, 0.95),
+    "diamond": (("2f7f8c", "5fbfca", "a5ecef", "f0ffff"), 0.95, 0.17, None, 0.05, 8, 0.95),
 }
 
 
 def ore(kind, host):
+    """angular grains strung along seams that bend and fork"""
     seed = seed_of(kind + "_ore")
     color, h, gloss = ROCK[host](seed_of(host))
-    cols, og, of, metal, glow = ORES[kind]
+    cols, og, of, metal, glow, many, near = ORES[kind]
     r = np.random.default_rng(seed)
     lines = []
-    for i in range(3):   # angular seams that bend and fork
+    for i in range(3):
         x, y, a = r.random() * T, (i + r.random()) * T / 3, (r.random() - 0.5) * 1.6 + (np.pi if r.random() < 0.5 else 0)
         for k in range(r.integers(2, 4)):
-            n = 2.4 + 1.8 * r.random()
+            n = 2.2 + 1.6 * r.random()
             x1, y1 = x + n * np.cos(a), y + n * np.sin(a)
             lines.append((x, y, x1, y1))
-            if r.random() < 0.6:
+            if r.random() < 0.5:
                 b = a + (1.1 if r.random() < 0.5 else -1.1)
-                lines.append((x1, y1, x1 + 1.9 * np.cos(b), y1 + 1.9 * np.sin(b)))
+                lines.append((x1, y1, x1 + 1.6 * np.cos(b), y1 + 1.6 * np.sin(b)))
             x, y, a = x1, y1, a + (r.random() - 0.5) * 1.7
-    lump = 1 - strokes(lines, wrap=True) / 1.25 + 0.42 * noise(9, seed=seed + 2)
-    body = smooth(0.06, 0.16, lump)
-    f = cells(11, seed=seed + 3, jitter=1.0)
+    f = cells(many, seed=seed + 3, jitter=1.0)
+    away = strokes(lines, wrap=True, x=(X - f.dx / many) * T, y=(Y - f.dy / many) * T)    # of the middle of each grain
+    chosen = (away < near * (0.75 + 0.5 * f.value(seed + 5))) | (f.value(seed + 6) > 0.965)
+    body = chosen * smooth(0.02, 0.14, f.edge)
     facet = f.value(seed + 4)
-    c = ramp(0.10 + 0.55 * facet + 0.42 * np.clip(lump, 0, 1), *cols)
-    seat = smooth(-0.12, 0.10, lump) * (1 - body)            # the rock is darker where it holds the ore
-    color = mix(color * (1 - 0.42 * seat)[..., None], c, body)
-    height = mix(0.55 * h - 0.25 * seat, 0.55 + 0.75 * facet, body)
+    slant = np.clip(-(f.dx + f.dy) * 0.9, -0.5, 0.5)           # every grain catches the light on its upper left
+    c = ramp(0.34 + 0.40 * (facet - 0.35) + 0.52 * slant, *cols)
+    seat = np.clip(blur(body, 3.5) * 1.5, 0, 1) * (1 - body)   # the rock is darker where it holds the ore
+    color = mix(color * (1 - 0.40 * seat)[..., None], c, body)
+    height = mix(0.55 * h - 0.25 * seat, 0.5 + 0.5 * facet + 0.5 * slant, body)
     return Material(color, height, mix(gloss, og, body), f0=0.04 if of is None else mix(0.04, of, body), metal=body if metal else None, metal_kind=metal or "iron",
                     porous=0.2, glow=body * glow * facet, crisp=0.65)
 

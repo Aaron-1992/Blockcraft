@@ -121,6 +121,32 @@ TEST(diggingBuildingAndDrops) {
     CHECK(me.inventory.slots[0].wear > 0);
 }
 
+TEST(doorsAndBedsAreOneThing) {
+    Play p;
+    const IVec3 o = p.room(16, 8);
+    World& w = p.s.world;
+    const BlockState door = B.wood[Oak].door, bed = B.bed[0], tall = B.lilac;
+    for (const bool other : {false, true}) {
+        w.setBlock(o + IVec3{4, 0, 4}, door);
+        w.setBlock(o + IVec3{4, 1, 4}, BlockState(door + 8));
+        w.setBlock(o + IVec3{7, 0, 4}, BlockState(bed + 1));            // lies towards the east
+        w.setBlock(o + IVec3{8, 0, 4}, BlockState(bed + 5));
+        w.setBlock(o + IVec3{4, 0, 8}, tall);
+        w.setBlock(o + IVec3{4, 1, 8}, BlockState(tall + 1));
+        p.run(0.2f);
+        CHECK(w.block(o + IVec3{4, 0, 4}) == door && w.block(o + IVec3{7, 0, 4}) == bed + 1 && w.block(o + IVec3{4, 0, 8}) == tall);
+        p.s.drops.clear();
+        p.s.rules.dig(o + IVec3{4, other, 4}, nullptr, true);
+        p.s.rules.dig(o + IVec3{7 + int(other), 0, 4}, nullptr, true);
+        p.s.rules.dig(o + IVec3{4, other, 8}, nullptr, true);
+        p.run(0.3f);
+        int things = 0;
+        for (const Drop& d : p.s.drops) things += d.stack.count;
+        CHECK(things == 3);
+        for (const IVec3 q : {IVec3{4, 0, 4}, IVec3{4, 1, 4}, IVec3{7, 0, 4}, IVec3{8, 0, 4}, IVec3{4, 0, 8}, IVec3{4, 1, 8}}) CHECK(w.block(o + q) == 0);
+    }
+}
+
 TEST(waterSpreadsAndDriesUp) {
     Play p;
     const IVec3 o = p.room(20, 5), mid = o + IVec3{10, 0, 4};

@@ -1,4 +1,4 @@
-// The three texture arrays (labPBR 1.3, see docs/TEXTURES.md) and how pictures vary from block to block.
+// The three texture arrays (labPBR 1.3, see tools/textures/core.py) and how pictures vary from block to block.
 layout(binding = 0) uniform sampler2DArray tColour;
 layout(binding = 1) uniform sampler2DArray tNormal;
 layout(binding = 2) uniform sampler2DArray tSpecular;

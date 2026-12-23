@@ -47,7 +47,8 @@ struct MeshInput {
 
 SectionMesh buildMesh(const MeshInput& in);
 
-// The quads of a single block for menus, dropped items and the hand; lit fully.
-SectionMesh buildBlockModel(BlockState s);
+// The quads of a single block for menus, dropped items and the hand; lit fully. `whole` adds the other half of doors, beds
+// and tall plants, `s` being their first state.
+SectionMesh buildBlockModel(BlockState s, bool whole);
 
 }  // namespace bc

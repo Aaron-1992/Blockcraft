@@ -1,0 +1,92 @@
+name: Build
+
+# Tests the game on Linux, builds the Windows version from the same sources, plays that one on a Windows machine and offers it
+# for download on the page of the run. Publishes nothing.
+on:
+  push:
+    branches: ["main", "arena/**"]
+    paths: [".github/workflows/build.yml", "CMakeLists.txt", "cmake/**", "src/**", "assets/**", "tests/**", "third_party/**", "tools/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |   # the releases of the old game are large
+            .github
+            assets
+            cmake
+            src
+            tests
+            third_party
+            tools
+
+      - name: Tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq ninja-build glslang-tools libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev
+          pip install --user --break-system-packages ziglang==0.17.1
+
+      - name: Shaders
+        run: python3 tools/check_shaders.py
+
+      - name: Linux
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGLFW_BUILD_WAYLAND=OFF
+          cmake --build build
+          build/bc_tests
+
+      - name: Windows
+        run: |
+          cmake -S . -B build-windows -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=$PWD/cmake/windows-zig.cmake
+          cmake --build build-windows
+          mkdir -p package && python3 tools/package.py build-windows/Blockcraft.exe package/Blockcraft.zip
+          unzip -q package/Blockcraft.zip -d package && cp build-windows/bc_tests.exe tests/play_windows.py package/ && rm package/Blockcraft.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Blockcraft-windows
+          path: package/Blockcraft
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tests-windows
+          path: package/bc_tests.exe
+
+  windows:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write   # for the pictures, see tests/play_windows.py
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tests
+
+      - uses: actions/download-artifact@v4
+
+      - name: Tests
+        run: tests-windows\bc_tests.exe
+
+      - name: Play
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python tests/play_windows.py Blockcraft-windows pictures
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-windows
+          path: pictures

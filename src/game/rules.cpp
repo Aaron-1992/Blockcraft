@@ -46,10 +46,7 @@ bool Rules::supported(IVec3 p, BlockState s) const {
         case Shape::Cluster: return firm(p + side(opposite(i.meta)));
         case Shape::Spike: return i.meta & 4 ? firm(p + kDown) : firm(p + kUp);
         case Shape::Door: return i.meta & 8 ? blockOf(below).id == b.id : firm(p + kDown);
-        case Shape::Bed: {   // both halves, or none
-            const IVec3 other = p + ahead(i.meta & 4 ? (i.meta + 2) & 3 : i.meta & 3);
-            return !w.chunkAt(other.x, other.z) || blockOf(w.block(other)).id == b.id;
-        }
+        case Shape::Bed: return otherHalf(p, s).has_value();
         case Shape::TallCross: return i.meta ? blockOf(below).id == b.id : firm(p + kDown) && blockOf(w.block(p + kUp)).id == b.id;
         case Shape::LilyPad: return hasFlag(below, kWater);
         case Shape::Cactus: return blockOf(below).first == B.cactus || isSand(below) || hasFlag(below, kOpaque);
@@ -61,6 +58,17 @@ bool Rules::supported(IVec3 p, BlockState s) const {
             return firm(p + kDown) || blockOf(below).id == b.id;
         default: return !b.needsSupport || firm(p + kDown) || blockOf(below).id == b.id;
     }
+}
+
+std::optional<IVec3> Rules::otherHalf(IVec3 p, BlockState s) const {
+    const World& w = s_.world;
+    const StateInfo& i = info(s);
+    IVec3 q = p;
+    if (i.shape == Shape::Door) q = p + (i.meta & 8 ? kDown : kUp);
+    if (i.shape == Shape::TallCross) q = p + (i.meta ? kDown : kUp);
+    if (i.shape == Shape::Bed) q = p + ahead(i.meta & 4 ? (i.meta + 2) & 3 : i.meta & 3);
+    if (q == p || (w.chunkAt(q.x, q.z) && blockOf(w.block(q)).id != blockOf(s).id)) return std::nullopt;
+    return q;
 }
 
 bool Rules::place(const World::Hit& hit, BlockState block, Vec3 dir, DVec3 eye, float yaw) {
@@ -162,12 +170,14 @@ void Rules::dig(IVec3 p, const Item* tool, bool drops) {
     if (s == 0) return;
     const Block& b = blockOf(s);
     const DVec3 mid{p.x + 0.5, p.y + 0.5, p.z + 0.5};
+    const std::optional<IVec3> other = otherHalf(p, s);
     if (auto c = w.removeContainer(p)) for (const ItemStack& i : c->slots) s_.drop(i, mid);
     if (drops) for (const ItemStack& i : dropsOf(s, tool, rng_.next())) s_.drop(i, mid);
     s_.particles.crumbs(w, p, s, 26);
     s_.sound({.cue = Cue::Break, .pos = mid, .material = b.sound});
     const bool wet = info(s).shape != Shape::Liquid && hasFlag(s, kWater);
     w.setBlock(p, wet ? B.water : blockOf(s).first == B.ice && drops && hasFlag(w.block(p + kDown), kSolid | kWater) ? B.water : B.air);
+    if (other) w.setBlock(*other, 0);
     if (isLog(s)) logGone(p);
 }
 
@@ -187,12 +197,7 @@ void Rules::react(IVec3 p) {
         later(p, Task::Flow, i.flags & kLava ? 15 : 4);
     }
     if (i.shape == Shape::Liquid) return;
-    if (!supported(p, s)) {
-        // the halves of doors, beds and tall plants give their drop once
-        const bool second = (i.shape == Shape::Door && i.meta & 8) || (i.shape == Shape::Bed && i.meta & 4) || (i.shape == Shape::TallCross && i.meta);
-        dig(p, nullptr, !second || i.shape == Shape::TallCross);
-        return;
-    }
+    if (!supported(p, s)) { dig(p, nullptr, true); return; }
     if (blockOf(s).falls && p.y > 0) {
         const BlockState below = w.block(p + kDown);
         if (below == 0 || (hasFlag(below, kReplaceable) && !hasFlag(below, kSolid))) { w.setBlock(p, 0); s_.fall(p, s); }

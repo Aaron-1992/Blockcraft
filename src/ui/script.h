@@ -7,7 +7,7 @@
 //   key NAME [down|up]     w, e, space, shift, ctrl, escape, f1 .. f12, enter, 1 .. 9, left, right, middle (mouse)
 //   mouse X Y              moves the pointer, in thousandths of the window; click X Y  presses there
 //   text WORDS             types               scroll N           turns the wheel
-//   shot FILE              saves the picture   print              writes the technical details
+//   shot FILE              draws and saves it  print              writes the technical details
 //   settle [S]             builds everything that can be seen, S seconds at most
 //   look YAW PITCH         degrees             tp X Y Z           time DAYS       weather clear|rain|storm
 //   give ITEM [N]          spawn CREATURE      block X Y Z NAME   heal   mode creative|survival

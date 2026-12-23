@@ -407,7 +407,7 @@ void Actors::upload(gl::Stream& stream) {
 void Actors::addCrack(IVec3 pos, BlockState s, float progress, const View& view) {
     Look look;
     look.glow = {float(crack0_ + std::clamp(int(progress * 10.f), 0, 9)), 0, 0, 0};
-    add(cracks_, models_.block(s), Mat4::translate(view.relative(pos.x, pos.y, pos.z)), look);
+    add(cracks_, models_.block(s, false), Mat4::translate(view.relative(pos.x, pos.y, pos.z)), look);
 }
 
 void Actors::drawCracks() const {

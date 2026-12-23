@@ -28,6 +28,8 @@ public:
     bool clicked(int button = 0) const { return active_ && input_->hit(kMouseButton + button); }
     bool held(int button = 0) const { return active_ && input_->down(kMouseButton + button); }
     Input& input() { return *input_; }
+    bool typing() const { return focus_ != 0; }            // a text field has the keyboard
+    void stopTyping() { focus_ = 0; }
 
     Painter& paint;
     Vec2 mouse;

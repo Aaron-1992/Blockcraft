@@ -1,5 +1,4 @@
-// The land beyond the loaded chunks, out to the horizon: a quadtree of tiles whose cells grow with the distance. Tiles
-// come straight from the terrain functions, so nothing has to be generated or saved for them.
+// The land beyond the loaded chunks, out to the horizon: a quadtree of tiles whose cells grow with the distance.
 #pragma once
 #include <memory>
 #include <mutex>
@@ -8,33 +7,15 @@
 
 #include "core/jobs.h"
 #include "render/chunks.h"
+#include "render/far_tile.h"
 #include "render/gl.h"
-#include "render/textures.h"
 #include "render/view.h"
-#include "worldgen/generator.h"
 
 namespace bc {
 
-// Mean colours of blocks, for drawing them from far away.
-struct BlockColours {
-    struct Entry { Vec4 top, side; Tint topTint = Tint::None, sideTint = Tint::None; };
-    std::vector<Entry> byState;
-    explicit BlockColours(const Textures& t);
-};
-
-struct FarQuad {
-    uint32_t place;     // x 7, z 7, face 3, extents 7 + 7: in cells
-    uint32_t height;    // top 10, wall height 10, flags 4: 1 water, 2 glows
-    uint32_t colour;    // sRGB, roughness
-    uint32_t normal;    // x and z of the slope, signed bytes; occlusion; free
-};
-
-std::vector<FarQuad> buildFarTile(const Generator& g, const BlockColours& colours, int level, int tx, int tz);
-
 class DistantTerrain {
 public:
-    static constexpr int kLevels = 6, kCells = 64;   // cells of 2, 4, 8, 16, 32 and 64 blocks
-    static constexpr int tileSize(int level) { return kCells * 2 << level; }
+    static constexpr int kLevels = 6;   // cells of 2, 4, 8, 16, 32 and 64 blocks
 
     DistantTerrain(JobSystem& jobs, const Textures& textures);
     void setWorld(std::shared_ptr<const Generator> generator);
@@ -45,13 +26,13 @@ public:
     struct Stats { int tiles = 0, drawn = 0; uint32_t quads = 0; } stats;
 
 private:
-    struct Tile { uint32_t offset = 0, quads = 0; uint32_t lastUse = 0; bool ready = false; int low = 0, high = 0; };
+    struct Tile { uint32_t offset = 0; std::array<uint32_t, 7> start{}; uint32_t lastUse = 0; bool ready = false; int low = 0, high = 0; uint32_t quads() const { return start[6]; } };
     struct Key {
         int level, x, z;
         bool operator==(const Key&) const = default;
     };
     struct KeyHash { size_t operator()(const Key& k) const { return ChunkPosHash{}({k.x * 8 + k.level, k.z}); } };
-    struct Done { Key key; std::vector<FarQuad> quads; };
+    struct Done { Key key; FarTile tile; };
     struct Inbox { std::mutex mutex; std::vector<Done> done; };
 
     void visit(const Key& k, const View& view);

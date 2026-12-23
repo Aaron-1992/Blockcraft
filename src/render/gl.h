@@ -17,6 +17,7 @@
 namespace bc::gl {
 
 bool init(bool verbose);                                  // loads the functions of the current context
+int brokenShaders();                                      // programs the driver has refused so far; the log says why
 const std::filesystem::path& assets();                    // the assets folder
 
 enum class Kind { Buffer, VertexArray, Texture, Target };

@@ -3,6 +3,7 @@
 
 #include <GLFW/glfw3.h>
 
+#include <atomic>
 #include <cstring>
 #include <fstream>
 #include <sstream>
@@ -14,15 +15,17 @@ namespace bc::gl {
 namespace fs = std::filesystem;
 
 bool init(bool verbose) {
-    if (!gladLoadGL(glfwGetProcAddress)) return false;
-    logf("OpenGL %s on %s", reinterpret_cast<const char*>(glGetString(GL_VERSION)), reinterpret_cast<const char*>(glGetString(GL_RENDERER)));
-    if (verbose) {
-        glEnable(GL_DEBUG_OUTPUT);
-        glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
-        glDebugMessageCallback([](GLenum, GLenum type, GLuint, GLenum severity, GLsizei, const GLchar* text, const void*) {
-            if (severity != GL_DEBUG_SEVERITY_NOTIFICATION && type != GL_DEBUG_TYPE_PERFORMANCE) logf("GL: %s", text);
-        }, nullptr);
-    }
+    const int version = gladLoadGL(glfwGetProcAddress);
+    if (!version) return false;
+    auto text = [](GLenum what) { const GLubyte* s = glGetString(what); return s ? reinterpret_cast<const char*>(s) : "?"; };
+    logf("OpenGL %s on %s, %s", text(GL_VERSION), text(GL_RENDERER), text(GL_VENDOR));
+    if (version < GLAD_MAKE_VERSION(4, 5)) return false;
+    glEnable(GL_DEBUG_OUTPUT);
+    if (verbose) glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
+    glDebugMessageCallback([](GLenum, GLenum type, GLuint, GLenum severity, GLsizei, const GLchar* message, const void*) {
+        static std::atomic<int> left{100};   // the same complaint may come with every frame
+        if (severity != GL_DEBUG_SEVERITY_NOTIFICATION && type != GL_DEBUG_TYPE_PERFORMANCE && type != GL_DEBUG_TYPE_OTHER && left-- > 0) logf("GL: %s", message);
+    }, nullptr);
     glClipControl(GL_LOWER_LEFT, GL_ZERO_TO_ONE);         // needed for reversed depth
     glDisable(GL_FRAMEBUFFER_SRGB);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
@@ -93,6 +96,8 @@ void Target::attach(const std::vector<const Texture*>& colours, const Texture* d
 
 namespace {
 
+int broken = 0;
+
 std::string readShader(const std::string& name, int depth = 0) {
     std::ifstream f(assets() / "shaders" / name);
     if (!f || depth > 8) { logf("Shader file missing: %s", name.c_str()); return {}; }
@@ -129,6 +134,8 @@ GLuint compile(GLenum type, const std::string& name, const std::vector<std::stri
 
 }  // namespace
 
+int brokenShaders() { return broken; }
+
 Shader::Shader(const std::string& vertex, const std::string& fragment, std::vector<std::string> defines) {
     id_ = glCreateProgram();
     const GLuint vs = compile(GL_VERTEX_SHADER, vertex, defines), fsh = fragment.empty() ? 0 : compile(GL_FRAGMENT_SHADER, fragment, defines);
@@ -141,6 +148,7 @@ Shader::Shader(const std::string& vertex, const std::string& fragment, std::vect
         char text[4096];
         glGetProgramInfoLog(id_, sizeof text, nullptr, text);
         logf("%s + %s do not link:\n%s", vertex.c_str(), fragment.c_str(), text);
+        ++broken;
     }
     glDeleteShader(vs);
     if (fsh) glDeleteShader(fsh);

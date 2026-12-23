@@ -8,12 +8,14 @@ flat out vec4 vColour;                    // rgb, roughness
 flat out float vAo;
 flat out uint vFlags;
 flat out vec2 vPart;
+flat out int vBits;                       // the size of a cell as a power of two
 
 void main() {
     uvec4 q = quads[gl_VertexID >> 2];
     int corner = gl_VertexID & 3;
     vec2 at = vec2(corner == 1 || corner == 2, corner >= 2);
     float step = float(aOrigin.w & 255);
+    vBits = findMSB(aOrigin.w & 255);
     vPart = vec2(float(aOrigin.w >> 8 & 255) / 255.0, float(aOrigin.w >> 16));
     vec3 p = vec3(q.x & 127u, 0.0, q.x >> 7 & 127u);
     vec2 size = vec2(q.x >> 17 & 127u, q.x >> 24 & 127u);

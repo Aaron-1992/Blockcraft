@@ -28,7 +28,7 @@ class App {
 public:
     explicit App(const StartOptions& o);
     ~App();
-    bool ok() const { return ok_; }
+    const std::string& problem() const { return problem_; }   // why it cannot run; empty = all is well
     int run();
 
     // --- for scripts
@@ -40,7 +40,7 @@ public:
     int width() const { return window_->width; }
     int height() const { return window_->height; }
     Settings& settings() { return settings_; }
-    bool savePicture(const std::string& file);
+    void wantPicture(const std::string& file) { wantedPicture_ = file; }   // of the next frame, with the interface
     void quit() { window_->close(); }
     void enter(const WorldInfo& w, std::shared_ptr<const Atlas> known = nullptr, std::unique_ptr<PlanetTask> running = nullptr);
     void applySettings();
@@ -57,9 +57,10 @@ private:
     void hear(const Scene& scene);
     void tune(float dt);
     void openOver(Over o);
+    bool savePicture(const std::filesystem::path& file);
 
     StartOptions start_;
-    bool ok_ = false;
+    std::string problem_;
     Settings settings_;
     std::unique_ptr<Window> window_;
     std::unique_ptr<JobSystem> jobs_;
@@ -90,6 +91,7 @@ private:
     std::deque<float> frames_;
     float slow_ = 0, fine_ = 0, sinceStart_ = 0;
     int shotNumber_ = 0;
+    std::string wantedPicture_;
 };
 
 }  // namespace bc

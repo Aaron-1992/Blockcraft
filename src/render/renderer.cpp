@@ -24,7 +24,7 @@ float halton(int i, int base) { float f = 1, r = 0; for (; i > 0; i /= base) { f
 constexpr float kNear = 0.05f;
 }  // namespace
 
-Renderer::Renderer(JobSystem& jobs) : jobs_(jobs), chunks_(jobs), distant_(jobs, (textures_.load(), textures_)), actors_(textures_), specks_(textures_) {
+Renderer::Renderer(JobSystem& jobs) : chunks_(jobs), distant_(jobs, (textures_.load(), textures_)), actors_(textures_), specks_(textures_) {
     stream_.create(24u << 20);
     buildCloudNoise();
     land_.make2D(GL_RGBA8, 1024, 1024, 1, GL_LINEAR, GL_REPEAT);

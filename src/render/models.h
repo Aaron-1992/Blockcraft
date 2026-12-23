@@ -21,7 +21,7 @@ struct Model {
 class Models {
 public:
     explicit Models(const Textures& t);
-    const Model& block(BlockState s);
+    const Model& block(BlockState s, bool whole = true);      // see buildBlockModel()
     const Model& item(ItemId i);
     // Sizes in sixteenths, corner at the origin; `face` is the layer for the front (north) side.
     const Model& box(int w, int h, int d, int layer, int face);

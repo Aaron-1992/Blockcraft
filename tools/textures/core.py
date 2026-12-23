@@ -148,8 +148,8 @@ def cells(nx, ny=None, seed=0, jitter=0.85, stretch=1.0, points=None, x=None, y=
 
 def blur(a, sigma):
     """periodic Gaussian, sigma in working pixels"""
-    f = np.fft.fftfreq(S)
-    g = np.exp(-2 * (np.pi * sigma) ** 2 * (f[:, None] ** 2 + f[None, :] ** 2))
+    f, k = np.fft.fftfreq(a.shape[0]), np.fft.fftfreq(a.shape[1])
+    g = np.exp(-2 * (np.pi * sigma) ** 2 * (f[:, None] ** 2 + k[None, :] ** 2))
     if a.ndim == 3:
         return np.stack([blur(a[..., c], sigma) for c in range(a.shape[2])], 2)
     return np.real(np.fft.ifft2(np.fft.fft2(a) * g))
@@ -177,6 +177,7 @@ class Material:
     alpha: object = 1.0
     sprite: bool = False              # cut out: hard edge
     tiles: bool = False               # a cut-out that repeats (leaves)
+    layered: bool = False             # top and bottom do not meet: a side with something growing on top
     cut: float = 0.42                 # how much of a texel must be covered to show
     depth: float = 1.0                # exaggeration of the relief
     crisp: float = 0.55               # sharpening after the reduction
@@ -185,6 +186,16 @@ class Material:
 
 def field_of(v):
     return np.broadcast_to(np.asarray(v, float), (S, S)).copy()
+
+
+def shifted(a, by, stops):
+    """moved by one row; what leaves on one side comes back on the other, unless it `stops` at the edge"""
+    out = np.roll(a, by, 0)
+    if stops:
+        edge = 0 if by > 0 else -1
+        if by:
+            out[edge] = a[edge]
+    return out
 
 
 def bake(m: Material):
@@ -200,8 +211,8 @@ def bake(m: Material):
         around = blur(h, 5)
     else:
         gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 0.5 * K
-        gy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * 0.5 * K
-        around = blur(h, 6)
+        gy = (shifted(h, -1, m.layered) - shifted(h, 1, m.layered)) * 0.5 * K
+        around = blur(np.pad(h, ((S // 2, S // 2), (0, 0)), "edge"), 6)[S // 2:-(S // 2)] if m.layered else blur(h, 6)
     limit = 1.6
     gx, gy = np.clip(gx, -limit, limit), np.clip(gy, -limit, limit)
     nx, ny = reduce(-gx) * m.depth, reduce(-gy) * m.depth
@@ -222,7 +233,7 @@ def bake(m: Material):
     else:
         c = reduce(color)
         a = reduce(alpha)
-        soft = sum(np.roll(np.roll(c, dy, 0), dx, 1) for dy in (-1, 0, 1) for dx in (-1, 0, 1)) / 9
+        soft = sum(np.roll(shifted(c, dy, m.layered), dx, 1) for dy in (-1, 0, 1) for dx in (-1, 0, 1)) / 9
         c = np.clip(c + (c - soft) * m.crisp, 0, 1)
 
     low, high = h.min(), h.max()
@@ -262,9 +273,9 @@ def bleed(c, a):
 
 
 # --- drawing shapes: plants, tools, food ------------------------------------------------------------------------------
-def strokes(lines, wrap=False):
+def strokes(lines, wrap=False, x=None, y=None):
     """distance in texels to a set of lines ((x0, y0, x1, y1), ...); with wrap they go on across the edges"""
-    x, y = X * T, Y * T
+    x, y = X * T if x is None else x, Y * T if y is None else y
     best = np.full((S, S), 99.0)
     for x0, y0, x1, y1 in lines:
         for ox in ((-T, 0, T) if wrap else (0,)):

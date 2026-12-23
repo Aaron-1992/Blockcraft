@@ -518,13 +518,15 @@ uint16_t findOpenings(const PaletteStore& blocks) {
 
 SectionMesh buildMesh(const MeshInput& in) { return std::make_unique<Mesher>(in)->run(); }
 
-SectionMesh buildBlockModel(BlockState s) {
+SectionMesh buildBlockModel(BlockState s, bool whole) {
     MeshInput in;
     auto store = std::make_shared<PaletteStore>(uint16_t(0));
-    store->set(PaletteStore::index(1, 1, 1), s);   // not in the corner, where the neighbours would be missing
-    if (info(s).shape == Shape::TallCross) store->set(PaletteStore::index(1, 2, 1), BlockState(s + 1));
-    if (info(s).shape == Shape::Door) store->set(PaletteStore::index(1, 2, 1), BlockState(s + 8));
-    if (info(s).shape == Shape::Bed) store->set(PaletteStore::index(1, 1, 2), BlockState(s + 6));   // the head, facing south like the foot
+    const Shape shape = info(s).shape;
+    const bool bed = whole && shape == Shape::Bed;
+    store->set(PaletteStore::index(1, 1, bed ? 2 : 1), s);   // not in the corner, where the neighbours would be missing
+    if (bed) store->set(PaletteStore::index(1, 1, 1), BlockState(s + 4));
+    if (whole && shape == Shape::TallCross) store->set(PaletteStore::index(1, 2, 1), BlockState(s + 1));
+    if (whole && shape == Shape::Door) store->set(PaletteStore::index(1, 2, 1), BlockState(s + 8));
     in.blocks[13] = store;
     in.options.bushyLeaves = false;
     SectionMesh mesh = buildMesh(in);
