@@ -22,23 +22,25 @@ layout(location = 2) out vec4 oMaterial;   // smoothness, reflectance or metal, 
 layout(location = 3) out vec4 oLight;      // block light, sky light
 
 #ifdef PARALLAX
-// Steps into the height map (alpha of the normal map) along the view ray; also hides the light where a groove is deep.
+// Follows the view ray down into the relief (alpha of the normal map), from texel to texel.
 void sink(inout Picture p, vec3 toEye, vec3 n) {
-    float away = length(i.position);
-    float fade = smoothstep(24.0, 10.0, away);
+    float fade = smoothstep(24.0, 10.0, length(i.position));
     if (fade <= 0.0) return;
     vec2 flow = vec2(dot(toEye, i.right), dot(toEye, i.down)) * p.turn;
-    float up = max(dot(toEye, n), 0.18);
-    vec2 stride = -flow / up * (0.16 * fade) / 20.0;
-    float level = 1.0;
-    vec2 at = p.uv;
+    vec2 way = -flow / max(dot(toEye, n), 0.18) * (0.16 * 16.0 * fade);   // texels it crosses on the way to the lowest point
+    vec2 at = p.uv * 16.0, cell = min(floor(at), 15.0), go = vec2(way.x < 0.0 ? -1.0 : 1.0, way.y < 0.0 ? -1.0 : 1.0);
+    vec2 each = 1.0 / max(abs(way), 1e-4), next = (cell + max(go, 0.0) - at) * go * each;   // depths at which it enters the next texels
+    float depth = 0.0;
     for (int k = 0; k < 20; ++k) {
-        float h = textureLod(tNormal, vec3(fract(at), i.layer), 0.0).a;
-        if (h >= level) break;
-        level -= 1.0 / 20.0;
-        at += stride;
+        float ground = 1.0 - texelFetch(tNormal, ivec3(ivec2(cell), i.layer), 0).a, leaves = min(next.x, next.y);
+        if (ground <= leaves) { depth = max(depth, ground); break; }
+        depth = leaves;
+        vec2 to = next.x < next.y ? vec2(go.x, 0.0) : vec2(0.0, go.y);
+        if (cell + to != clamp(cell + to, 0.0, 15.0)) break;   // every block ends in a wall
+        cell += to;
+        next += abs(to) * each;
     }
-    p.uv = fract(at);
+    p.uv = clamp(at + way * depth, cell + 0.01, cell + 0.99) / 16.0;
 }
 #endif
 

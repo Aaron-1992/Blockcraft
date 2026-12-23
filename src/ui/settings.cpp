@@ -29,7 +29,7 @@ void Settings::applyPreset(int p) {
     g.gamma = graphics.gamma;
     g.sway = graphics.sway;
     static constexpr struct { int near, far; float detail, scale; int shadows, clouds; bool mist, reflections, parallax, bushy; } table[4] = {
-        {5, 2048, 0.7f, 0.85f, 1, 1, false, false, false, false}, {7, 3072, 1.0f, 1.f, 1, 1, true, false, false, true},
+        {5, 2048, 0.7f, 0.85f, 1, 1, false, false, false, false}, {7, 3072, 1.0f, 1.f, 1, 1, true, false, true, true},
         {9, 4096, 1.3f, 1.f, 2, 2, true, true, true, true}, {14, 8192, 2.0f, 1.f, 3, 2, true, true, true, true}};
     const auto& t = table[p];
     g.nearChunks = t.near; g.farBlocks = t.far; g.farDetail = t.detail; g.renderScale = t.scale; g.shadows = t.shadows; g.clouds = t.clouds;

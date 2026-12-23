@@ -2,6 +2,7 @@
 build/
 out/
 dist/
+test-builds/
 .cache/
 CMakeUserPresets.json
 android-pe/build/

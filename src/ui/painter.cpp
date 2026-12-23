@@ -203,6 +203,9 @@ void Painter::logo(float x, float y, float width) {
         {".####", "#....", "#....", "#....", "#....", "#....", ".####"}, {"#...#", "#..#.", "#.#..", "##...", "#.#..", "#..#.", "#...#"}, {".####", "#....", "#....", "#....", "#....", "#....", ".####"},
         {"####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"}, {".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"}, {"#####", "#....", "#....", "####.", "#....", "#....", "#...."}, {"#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."}};
     const float cell = std::round(width / 59.f * unit_) / unit_, x0 = std::round((x - cell * 29.5f) * unit_) / unit_;
+    for (int l = 0; l < 10; ++l)   // a dark glow sets the letters off from whatever is behind them
+        for (int r = 0; r < 7; ++r)
+            for (int c = 0; c < 5; ++c) if (letters[l][r][c] == '#') shadow({x0 + float(l * 6 + c) * cell, y + float(r) * cell, cell, cell}, 0x00000088, cell * 1.1f, cell * 0.5f);
     for (int pass = 0; pass < 5; ++pass)   // from the back to the front, so that the letters have a depth
         for (int l = 0; l < 10; ++l)
             for (int r = 0; r < 7; ++r)
@@ -217,6 +220,7 @@ void Painter::logo(float x, float y, float width) {
                     e.layer = float(open ? logoTop_ : r < 3 ? logoEarth_ : logoRock_);
                     e.second = inMemory(pass < 4 ? 0x3C3C40FF : 0xFFFFFFFF);
                     if (pass == 4) {
+                        box(at, 0xFFF6E030);
                         const float w = std::max(1.f, std::round(cell * 0.09f * unit_)) / unit_;
                         if (open) box({at.x, at.y, at.w, w}, 0xFFFFFF60);
                         if (c == 0 || letters[l][r][c - 1] != '#') box({at.x, at.y, w, at.h}, 0xFFFFFF30);

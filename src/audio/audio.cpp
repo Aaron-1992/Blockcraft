@@ -148,14 +148,16 @@ void callback(ma_device* d, void* out, const void*, ma_uint32 frames) { static_c
 Audio::Audio(JobSystem& jobs, const fs::path& assets, bool silent) : state_(std::make_shared<State>()) {
     State& s = *state_;
     std::error_code ec;
-    size_t found = 0;
+    struct Load { fs::path file; std::string name; size_t at; };
+    std::vector<Load> loads;                       // every clip gets its place before the first job starts to fill them
     for (const auto& e : fs::directory_iterator(assets / "sounds", ec)) {
-        const std::string stem = utf8(e.path().stem());
         if (e.path().extension() != ".ogg") continue;
-        const std::string name = stem.substr(0, stem.rfind('_'));
+        const std::string stem = utf8(e.path().stem()), name = stem.substr(0, stem.rfind('_'));
+        loads.push_back({e.path(), name, s.clips[name].size()});
         s.clips[name].push_back(nullptr);
-        ++found;
-        jobs.submit(-1.f, [state = state_, file = e.path(), name, i = s.clips[name].size() - 1] {
+    }
+    for (const Load& load : loads)
+        jobs.submit(-1.f, [state = state_, file = load.file, name = load.name, at = load.at] {
             const auto bytes = readFile(file);
             int channels = 0, rate = 0;
             short* px = nullptr;
@@ -167,16 +169,15 @@ Audio::Audio(JobSystem& jobs, const fs::path& assets, bool silent) : state_(std:
             for (size_t k = 0; k < size_t(n); ++k) c->samples[k] = px[k * size_t(channels)];
             free(px);
             std::lock_guard lock(state->mutex);
-            state->clips[name][i] = c;
+            state->clips[name][at] = c;
             for (size_t l = 0; l < kLoopCount; ++l) if (name == kLoops[l]) state->loops[l] = c;
         });
-    }
     jobs.submit(2.f, [state = state_, folder = assets / "music"] {
         std::error_code error;
         for (const auto& e : fs::directory_iterator(folder, error))
             if (auto bytes = e.path().extension() == ".ogg" ? readFile(e.path()) : std::nullopt) { std::lock_guard lock(state->mutex); state->jukebox.add(utf8(e.path().stem()), std::move(*bytes)); }
     });
-    if (!found) logf("No sounds in %s", utf8(assets / "sounds").c_str());
+    if (loads.empty()) logf("No sounds in %s", utf8(assets / "sounds").c_str());
     if (silent) return;
     ma_device_config config = ma_device_config_init(ma_device_type_playback);
     config.playback.format = ma_format_f32;

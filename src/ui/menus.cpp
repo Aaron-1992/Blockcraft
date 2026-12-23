@@ -61,6 +61,7 @@ Menus::Wish Menus::draw(Ui& ui, Settings& s, Input& input, const gl::Texture& pi
             p.image({0, 0, W, H}, picture, {(1 - w) * (0.5f + 0.45f * std::sin(time * 0.035f)), (1 - h) * (0.5f + 0.3f * std::cos(time * 0.028f)), w, h});
         } else p.gradient({0, 0, W, H}, 0x4C7FB0FF, 0x1A2A1CFF);
         if (page_ != Page::Title) p.box({0, 0, W, H}, 0x000000A8);
+        else p.gradient({0, 0, W, H * 0.45f}, 0x00000070, 0x00000000);
     }
     switch (page_) {
         case Page::Title: return title(ui, time);
