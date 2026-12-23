@@ -69,7 +69,7 @@ bool Script::step(App& app) {
             in.mouse = {x * 0.001f * float(app.width()), y * 0.001f * float(app.height())};
             if (what == "click") press(kMouseButton, false);
             return true;
-        } else if (what == "text") { std::getline(words >> std::ws, a); for (const char c : a) in.text += char32_t(uint8_t(c)); return true; }
+        } else if (what == "text") { std::getline(words >> std::ws, a); for (size_t at = 0; at < a.size();) in.text += char32_t(nextChar(a, at)); return true; }
         else if (what == "scroll") { words >> in.scroll; return true; }
         else if (what == "shot") { words >> a; app.wantPicture(a); return true; }
         else if (what == "measure") { words >> measuring_; app.timer().enabled = true; app.timer().restart(); measured_ = Window::time(); wait_ = measuring_ - 1; return true; }

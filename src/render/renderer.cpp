@@ -200,12 +200,12 @@ void Renderer::fillFrame(const Scene& s, int w, int h) {
     Mat4 half;
     half.m[0] = half.m[5] = 0.5f;
     half.m[12] = half.m[13] = 0.5f;
-    for (size_t i = 0; i < 4; ++i) {
-        const Cascade& c = i < 2 ? live_[i] : cascades_[i];
+    for (int i = 0; i < 4; ++i) {
+        const Cascade& c = i < 2 ? live_[size_t(i)] : cascades_[size_t(i)];
         f.shadow[i] = half * c.matrix * Mat4::translate(s.eye - c.eye);
-        (&f.shadowFar.x)[i] = c.valid ? c.reach : 0.f;
-        (&f.shadowTexel.x)[i] = std::max(c.texel, 1e-4f);
-        (&f.shadowLayer.x)[i] = float(c.layer);
+        f.shadowFar[i] = c.valid ? c.reach : 0.f;
+        f.shadowTexel[i] = std::max(c.texel, 1e-4f);
+        f.shadowLayer[i] = float(c.layer);
     }
 
     f.camera[0] = view_.block.x; f.camera[1] = view_.block.y; f.camera[2] = view_.block.z; f.camera[3] = frame_;

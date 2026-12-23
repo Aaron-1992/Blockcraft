@@ -79,11 +79,11 @@ def play(game, tools, pictures):
         shutil.copy(log, pictures)
         named = run([sys.executable, ROOT / "tools/where.py", tools / "Blockcraft.pdb", log], 60, env={**os.environ, "PYTHONIOENCODING": "utf-8"})[0]
     else:
-        named = f"(no log)\n{out}"
+        named = "(no log)"
     wanted = sum(line.startswith("shot ") for line in script.read_text("utf-8").splitlines())
     taken = sorted(pictures.glob("*.png"))
     good = good and len(taken) == wanted
-    say("Played on Windows", f"{mesa}, {end}, {len(taken)} of {wanted} pictures\n{named}", good)
+    say("Played on Windows", f"{mesa}, {end}, {len(taken)} of {wanted} pictures\n{named}\n{out}", good)
     if TOKEN and os.environ.get("GITHUB_REPOSITORY"):
         objects = f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/git/blobs"
         lines = []

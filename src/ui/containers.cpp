@@ -238,9 +238,11 @@ void ContainerScreen::catalogue(Ui& ui, Session&, Rect r) {
         return t;
     }();
     Painter& p = ui.paint;
-    float x = r.x;
+    float x = r.x, words = 0;
+    for (const auto& t : tabs) words += p.measure(t.second, 15);
+    const float rim = (r.w - words - 5.f * float(tabs.size() - 1)) / float(tabs.size());   // the row is as wide as the list below it
     for (int k = 0; k < int(tabs.size()); ++k) {
-        const float w = p.measure(tabs[size_t(k)].second, 15) + 22;
+        const float w = p.measure(tabs[size_t(k)].second, 15) + rim;
         const Rect b{x, r.y, w, 28};
         const bool on = tab_ == k;
         if (ui.button(b, tabs[size_t(k)].second, true, on)) { tab_ = k; listScroll_ = 0; }
