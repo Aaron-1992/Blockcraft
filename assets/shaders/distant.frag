@@ -26,7 +26,7 @@ void main() {
     }
     bool water = (vFlags & 1u) != 0u;
     vec3 n = water ? vFace : normalize(mix(vFace, vSmooth, vFace.y > 0.5 ? 0.85 : 0.45));
-    vec3 c = pow((vFlags & 4u) != 0u && vDown < 1.0 + float(1 << vBits >> 1) ? vSoil : vColour.rgb, vec3(2.2)) * (water ? 1.0 : 0.95 + 0.10 * unit(hash(uvec3(block >> vBits))));
+    vec3 c = pow((vFlags & 4u) != 0u && vDown < 1.0 + float(1 << vBits >> 1) ? vSoil : vColour.rgb, vec3(2.2)) * (water ? 1.0 : 0.97 + 0.06 * unit(hash(uvec3(block >> 3))));   // tint keyed to a fixed 8-block cell, not the tile level: regrouping tiles on an LOD swap no longer re-tints the ground (that pulse read as wobble)
     oColour = vec4(sqrt(c), vAo);
     oNormal = vec4(octEncode(n), octEncode(water ? vFace : n));
     oMaterial = vec4(1.0 - sqrt(vColour.a), water ? 0.02 : 0.03, 0.0, (vFlags & 2u) != 0u ? 0.75 : 1.0);

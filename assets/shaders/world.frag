@@ -21,28 +21,9 @@ layout(location = 1) out vec4 oNormal;     // of the texture, of the surface (bo
 layout(location = 2) out vec4 oMaterial;   // smoothness, reflectance or metal, porosity or subsurface, glow
 layout(location = 3) out vec4 oLight;      // block light, sky light
 
-#ifdef PARALLAX
-// Follows the view ray down into the relief (alpha of the normal map), from texel to texel.
-void sink(inout Picture p, vec3 toEye, vec3 n) {
-    float fade = smoothstep(24.0, 10.0, length(i.position));
-    if (fade <= 0.0) return;
-    vec2 flow = vec2(dot(toEye, i.right), dot(toEye, i.down)) * p.turn;
-    vec2 way = -flow / max(dot(toEye, n), 0.18) * (0.16 * 16.0 * fade);   // texels it crosses on the way to the lowest point
-    vec2 at = p.uv * 16.0, cell = min(floor(at), 15.0), go = vec2(way.x < 0.0 ? -1.0 : 1.0, way.y < 0.0 ? -1.0 : 1.0);
-    vec2 each = 1.0 / max(abs(way), 1e-4), next = (cell + max(go, 0.0) - at) * go * each;   // depths at which it enters the next texels
-    float depth = 0.0;
-    for (int k = 0; k < 20; ++k) {
-        float ground = 1.0 - texelFetch(tNormal, ivec3(ivec2(cell), i.layer), 0).a, leaves = min(next.x, next.y);
-        if (ground <= leaves) { depth = max(depth, ground); break; }
-        depth = leaves;
-        vec2 to = next.x < next.y ? vec2(go.x, 0.0) : vec2(0.0, go.y);
-        if (cell + to != clamp(cell + to, 0.0, 15.0)) break;   // every block ends in a wall
-        cell += to;
-        next += abs(to) * each;
-    }
-    p.uv = clamp(at + way * depth, cell + 0.01, cell + 0.99) / 16.0;
-}
-#endif
+// No displacement: relief is shading only (below). A displaced sample cannot cross a block edge into the
+// neighbouring face - that face has a different texture frame - so every variant of it ended in a smeared
+// wall at the border. Flat to the geometric edge, the picture continues cleanly and the eye sees past it.
 
 void main() {
 #if defined(CUTOUT) || defined(FADING)
@@ -56,9 +37,6 @@ void main() {
     if (!gl_FrontFacing) n = -n;
 #else
     Picture p = pictureAt(i.uv, i.style, world, n);
-#ifdef PARALLAX
-    sink(p, normalize(-i.position), n);
-#endif
 #endif
     vec4 c = read(tColour, p, i.layer);
 #if defined(CUTOUT) || defined(CANOPY)
@@ -74,7 +52,12 @@ void main() {
 #endif
     vec4 bump = read(tNormal, p, i.layer), s = readSurface(p, i.layer);
 
-    vec2 slope = p.turn * (bump.xy * 2.0 - 1.0) * 0.55;   // relief you read at a glance, not a hole to fall into
+#ifdef PARALLAX
+    float relief = 0.55 * smoothstep(48.0, 16.0, length(i.position));   // shading relief, full strength to the face edge; only distance calms it (anti-shimmer, not a border fade)
+#else
+    float relief = 0.0;
+#endif
+    vec2 slope = p.turn * (bump.xy * 2.0 - 1.0) * relief;
     vec3 detail = vec3(slope, sqrt(max(0.05, 1.0 - dot(slope, slope))));
 #ifdef CUTOUT
     if ((i.style >> 25 & 1u) != 0u) n = normalize(vec3(0.0, 1.0, 0.0) + 0.25 * n);   // plants are lit like the ground they stand on

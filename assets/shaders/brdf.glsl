@@ -25,7 +25,7 @@ vec3 specular(Material m, vec3 n, vec3 v, vec3 l) {
     vec3 h = normalize(v + l);
     float nl = max(dot(n, l), 0.0), nv = max(dot(n, v), 1e-3), nh = max(dot(n, h), 0.0), a2 = sq(max(m.rough, 0.004));
     float d = a2 / (PI * sq(nh * nh * (a2 - 1.0) + 1.0)), g = 0.5 / max(nl * sqrt(nv * nv * (1.0 - a2) + a2) + nv * sqrt(nl * nl * (1.0 - a2) + a2), 1e-4);
-    return min(d * g, 60.0) * nl * fresnel(m.f0, max(dot(v, h), 0.0));
+    return min(d * g, 0.25) * nl * fresnel(m.f0, max(dot(v, h), 0.0));   // sun power is 21 and Fresnel reaches 1 at grazing on ANY surface: the old cap of 60 turned sunlit ground into a white sheet
 }
 // How much a rough surface mirrors of its surroundings (Karis' fit).
 vec3 mirrored(vec3 f0, float rough, float nv) {

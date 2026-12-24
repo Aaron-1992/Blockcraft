@@ -53,7 +53,15 @@ void DistantTerrain::visit(const Key& k, const View& view) {
     const auto size = float(FarTile::size(k.level));
     // what the loaded chunks will cover anyway needs no fine tiles
     const bool hidden = distance + size * 1.42f < float(nearRadius_);
-    if (k.level > 0 && distance < size * detail_ && !(hidden && k.level <= 3)) {
+    // Hysteresis both ways: whichever detail is currently on screen (this tile, or its children) keeps its
+    // level until 45% past the boundary. Peek-only hysteresis would flip-flop: children take over, then the
+    // parent immediately qualifies again at the same distance.
+    bool onScreen = shown_.contains(k);
+    if (!onScreen && k.level > 0)
+        for (int i = 0; i < 4; ++i)
+            if (shown_.contains(Key{k.level - 1, k.x * 2 + (i & 1), k.z * 2 + (i >> 1)})) { onScreen = true; break; }
+    const float thresh = size * detail_ * (onScreen ? 1.45f : 1.f);
+    if (k.level > 0 && distance < thresh && !(hidden && k.level <= 3)) {
         bool all = true;
         for (int i = 0; i < 4; ++i) {
             const Key child{k.level - 1, k.x * 2 + (i & 1), k.z * 2 + (i >> 1)};

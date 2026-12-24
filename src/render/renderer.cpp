@@ -518,7 +518,7 @@ void Renderer::measure() {
         const float bright = weight > 0 ? float(std::max(std::exp(sum / weight), 0.35 * std::sqrt(squares / weight))) : 1.f;
         adapted_ += (bright - adapted_) * (settled_ < 12 ? 1.f : bright > adapted_ ? 0.06f : 0.025f);
         ++settled_;
-        exposure_ = 0.30f * std::pow(std::clamp(adapted_, 0.008f, 12.f), -0.62f);
+        exposure_ = 0.30f * std::pow(std::clamp(adapted_, 0.08f, 12.f), -0.62f);   // floor raised from 0.008: max exposure was ~6x, which whites out a dark-adapted view of anything lit
     }
     if (values.size() != pixels) { values.assign(pixels, {}); for (gl::Buffer& b : meter_) b.storage(pixels * 16, nullptr, GL_CLIENT_STORAGE_BIT); metered_ = 0; }
     ++metered_;
@@ -541,7 +541,7 @@ float Renderer::prepare(const Scene& s, int width, int height) {
     if (!world_) return 1.f;
     view_.set(s.eye, Mat4::perspectiveReversed(s.fovY, float(width) / float(height), kNear) * Mat4::lookDir({}, lookDirection(s.yaw, s.pitch), {0, 1, 0}));
     chunks_.update(*world_, view_, stream_, options_.bushyLeaves, 1.f);
-    distant_.update(view_, options_.nearChunks * kChunk, options_.farBlocks, options_.farDetail, stream_, 1.f);
+    distant_.update(view_, options_.nearChunks * kChunk, options_.farBlocks, options_.farDetail, stream_, 0.07f);   // crossfade tiles over ~15 frames; at 1.f the fade never existed and every LOD swap was a pop
     return 0.6f * chunks_.progress() + 0.4f * distant_.progress();
 }
 

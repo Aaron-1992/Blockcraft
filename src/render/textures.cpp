@@ -167,15 +167,17 @@ bool Textures::load() {
         }
     });
 
-    auto upload = [&](gl::Texture& t, GLenum format, std::vector<uint8_t> (&levels)[kLevels], GLenum filter) {
+    auto upload = [&](gl::Texture& t, GLenum format, std::vector<uint8_t> (&levels)[kLevels], GLenum filter, GLenum minFilter) {
         t.makeArray(format, kSize, kSize, int(count), kLevels, filter, GL_REPEAT);
         for (int l = 0; l < kLevels; ++l) glTextureSubImage3D(t.id(), l, 0, 0, 0, kSize >> l, kSize >> l, GLsizei(count), GL_RGBA, GL_UNSIGNED_BYTE, levels[l].data());
-        if (filter == GL_LINEAR) glTextureParameterf(t.id(), GL_TEXTURE_MAX_ANISOTROPY, 4.f);
-        else glTextureParameteri(t.id(), GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
+        glTextureParameteri(t.id(), GL_TEXTURE_MIN_FILTER, minFilter);
+        glTextureParameterf(t.id(), GL_TEXTURE_MAX_ANISOTROPY, 8.f);   // grazing views sample many texels per pixel: anisotropy is what stops the horizon crawling
     };
-    upload(colourArray_, GL_SRGB8_ALPHA8, colours, GL_NEAREST);   // crisp texels everywhere, no filtering between them
-    upload(normalArray_, GL_RGBA8, normals, GL_NEAREST);
-    upload(surfaceArray_, GL_RGBA8, surfaces, GL_NEAREST);       // contains codes, which must not be blended
+    // Colour texels stay nearest when magnified, as asked; the mip *choice* blends (a hard mip jump is the distance crawl), anisotropy does the rest.
+    upload(colourArray_, GL_SRGB8_ALPHA8, colours, GL_NEAREST, GL_NEAREST_MIPMAP_LINEAR);
+    // Normals are smooth: linear filtering everywhere, so relief shading has no texel steps and no outlines round texels.
+    upload(normalArray_, GL_RGBA8, normals, GL_LINEAR, GL_LINEAR_MIPMAP_LINEAR);
+    upload(surfaceArray_, GL_RGBA8, surfaces, GL_NEAREST, GL_NEAREST_MIPMAP_NEAREST);   // contains codes, which must not be blended
     logf("%zu textures loaded, %d missing", count, missing.load());
     return missing == 0;
 }
