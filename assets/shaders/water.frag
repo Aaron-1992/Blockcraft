@@ -114,6 +114,6 @@ void main() {
     colour = mix(colour, image, f);
     vec3 h = normalize(uLight.xyz - dir);
     float glint = pow(max(dot(fine, h), 0.0), mix(900.0, 260.0, clamp(away / 160.0, 0.0, 1.0)));
-    colour += sun * glint * f * 26.0;
+    colour += sun * glint * f * 9.0;
     oColour = vec4(throughAir(colour, dir, away, uv), 1.0);
 }

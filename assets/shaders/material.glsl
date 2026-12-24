@@ -14,7 +14,7 @@ Picture pictureAt(vec2 uv, uint style, vec3 world, vec3 normal) {
     vec2 f = fract(uv);
     uint vary = style >> 21 & 3u;
     if (vary != 0u) {
-        uint h = hash(uvec3(ivec3(floor(world - normal * 0.01))));
+        uint h = hash(uvec3(ivec3(floor(world - normal * 0.25))));   // well inside the block: faces lie on the boundary, where reconstruction noise would flip the hash as the camera moves
         mat2 m = mat2(1.0);
         if ((h & 1u) != 0u) m[0].x = -1.0;
         if (vary == 2u) {

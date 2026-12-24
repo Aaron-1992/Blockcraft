@@ -349,21 +349,31 @@ void Terrain::Area::shapeVolcanoes(Column& c, float& h, float x, float z, float&
         c.volcanic = std::max(c.volcanic, smoothstep(v.radius * 1.45f, v.radius * 0.55f, d) * (v.active ? 1.f : 0.75f));
         if (d > v.radius * 1.3f) continue;
         // The atlas cannot resolve the summit: cut the crater into a cone that blends back into the land over the whole
-        // flank, so no ring of cliff is left where the shaping stops.
-        const float rim = v.height * std::pow(1.f - v.crater / v.radius, 1.75f) + std::max(0.f, macro(v.x + v.radius * 1.05f, v.z).height) * 0.8f;
+        // flank, so no ring of cliff is left where the shaping stops. The rim the lake must stay under is the real one:
+        // the lowest ground on the crater circle, sampled from the atlas, not the cone's nominal height - on low ground
+        // the nominal rim stands above the land and the lake ends up a tower of water with nothing holding it.
+        float ringLow = 1e9f;
+        for (int k = 0; k < 8; ++k) {
+            const float a = float(k) * (kTau / 8.f);
+            ringLow = std::min(ringLow, macro(v.x + std::cos(a) * v.crater, v.z + std::sin(a) * v.crater).height);
+        }
+        const float rim = std::min(v.height * std::pow(1.f - v.crater / v.radius, 1.75f) + std::max(0.f, macro(v.x + v.radius * 1.05f, v.z).height) * 0.8f, ringLow + 4.f);
         const float depth = 12.f + v.crater * 0.42f, r = d / v.crater;
         float profile;
         if (r < 1.f) {
             profile = rim - depth * (1.f - r * r);
             profile = lerp(profile, rim, smoothstep(0.72f, 1.02f, r) * 0.55f);   // a rounded lip, never a wall of lava at the rim
-            (v.active ? lavaLevel : craterLake) = rim - depth * 0.42f;
+            (v.active ? lavaLevel : craterLake) = rim - depth * 0.42f - 2.f;
         } else {
             const float down = (d - v.crater) / std::max(v.radius - v.crater, 1.f);
             profile = rim * std::pow(std::max(1.f - down * 0.92f, 0.f), 1.3f) + 2.5f * perlin2(x * (1 / 19.f), z * (1 / 19.f), t_.seed_ + 81);
         }
         const float w = smoothstep(v.radius * 1.28f, v.radius * 0.9f, d);
         h = lerp(h, std::min(h, profile + std::max(0.f, h - rim) * 0.25f), w * (r < 1.f ? 1.f : 0.85f));
-        if (r < 1.f) h = std::min(h, profile);
+        if (r < 1.f) {
+            h = std::min(h, profile);
+            h = lerp(h, std::max(h, profile), smoothstep(1.12f, 0.92f, r));   // where the land lies below the bowl, the bowl is built up to it
+        }
         c.roughness = 0;
     }
 }
@@ -388,7 +398,8 @@ void Terrain::Area::shapeWater(Column& c, float h, float wx, float wz, float lav
         if (d < bank) { bank = d; river = lerp(r.levelA, r.levelB, u); width = w; }
     }
     float lakeLevel;
-    const float inLake = lake(wx, wz, lakeLevel);
+    float inLake = lake(wx, wz, lakeLevel);
+    if (inLake > 0.f && lakeLevel > h + 10.f) inLake = 0.f;   // a lake whose surface stands above this land is somebody else's lake: it does not hang in the air here
 
     if (bank < 60.f) {
         // steep streams fall in steps: pools with small cascades between them
@@ -406,7 +417,8 @@ void Terrain::Area::shapeWater(Column& c, float h, float wx, float wz, float lav
         } else {
             const float across = 1.f + bank / std::max(width * 0.5f, 0.5f);   // 1 at the bank, 0 mid-stream
             const float depth = 1.2f + width * 0.13f;
-            h = std::min(h, std::floor(river) - 0.95f - depth * (1.f - across * across));
+            const float bed = std::floor(river) - 0.95f - depth * (1.f - across * across);
+            h = h > bed ? bed : std::max(h, bed - 1.5f);   // the bed follows the land where the land is lower: no ribbon of water floating over a dip
             level = std::floor(river);
         }
         c.roughness *= smoothstep(6.f, 22.f, bank);
@@ -415,7 +427,8 @@ void Terrain::Area::shapeWater(Column& c, float h, float wx, float wz, float lav
 
     if (inLake > 0.f) {
         if (inLake > 0.5f) {
-            h = std::min(h, lakeLevel - 0.6f - 7.f * smoothstep(0.5f, 0.95f, inLake));
+            const float bed = lakeLevel - 0.6f - 7.f * smoothstep(0.5f, 0.95f, inLake);
+            h = h > bed ? bed : std::max(h, bed - 2.f);   // as with rivers: the bed may follow the land down a little, never fall away under the surface
             level = std::max(level, std::floor(lakeLevel));
         } else if (bank > width * 0.5f + 1.5f) {
             h = std::max(h, std::floor(lakeLevel) + 0.1f + 2.f * (0.5f - inLake));   // a shore all round - but never across a river's mouth

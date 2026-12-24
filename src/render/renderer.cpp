@@ -516,9 +516,9 @@ void Renderer::measure() {
         }
         // the usual mean of the logarithms, but not so far below its bright spots that lamps in the dark would burn out
         const float bright = weight > 0 ? float(std::max(std::exp(sum / weight), 0.35 * std::sqrt(squares / weight))) : 1.f;
-        adapted_ += (bright - adapted_) * (settled_ < 12 ? 1.f : bright > adapted_ ? 0.06f : 0.025f);
+        adapted_ += (bright - adapted_) * (settled_ < 12 ? 1.f : bright > adapted_ ? 0.09f : 0.04f);
         ++settled_;
-        exposure_ = 0.30f * std::pow(std::clamp(adapted_, 0.008f, 12.f), -0.62f);
+        exposure_ = 0.30f * std::pow(std::clamp(adapted_, 0.06f, 8.f), -0.58f);   // a gentler swing: eyes adjust, they do not flash
     }
     if (values.size() != pixels) { values.assign(pixels, {}); for (gl::Buffer& b : meter_) b.storage(pixels * 16, nullptr, GL_CLIENT_STORAGE_BIT); metered_ = 0; }
     ++metered_;
