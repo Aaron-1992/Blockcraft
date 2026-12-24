@@ -113,6 +113,7 @@ const std::vector<Part>& playerParts() {
     using enum Limb;
     static const std::vector<Part> p{
         {Head, 0, 24, 0, -4, 24, -4, 8, 8, 8, "player_skin", "player_face"}, {Head, 0, 24, 0, -4.4f, 29.4f, -4.4f, 9, 3, 9, "player_hair"}, {Head, 0, 24, 0, -4.4f, 25, 1.6f, 9, 6, 3, "player_hair"},
+        {Head, 0, 24, 0, -5.3f, 25, -4.4f, 1.4f, 5, 9, "player_hair"}, {Head, 0, 24, 0, 3.9f, 25, -4.4f, 1.4f, 5, 9, "player_hair"},
         {Body, 0, 0, 0, -4, 12, -2, 8, 12, 4, "player_shirt"}, {ArmA, -6, 22, 0, -8, 12, -2, 4, 6, 4, "player_skin"}, {ArmA, -6, 22, 0, -8, 18, -2, 4, 6, 4, "player_shirt"},
         {ArmB, 6, 22, 0, 4, 12, -2, 4, 6, 4, "player_skin"}, {ArmB, 6, 22, 0, 4, 18, -2, 4, 6, 4, "player_shirt"},
         {LegA, -2, 12, 0, -4, 3, -2, 4, 9, 4, "player_trousers"}, {LegA, -2, 12, 0, -4, 0, -2, 4, 3, 4, "player_boots"},
