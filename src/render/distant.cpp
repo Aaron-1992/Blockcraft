@@ -53,8 +53,7 @@ void DistantTerrain::visit(const Key& k, const View& view) {
     const auto size = float(FarTile::size(k.level));
     // what the loaded chunks will cover anyway needs no fine tiles
     const bool hidden = distance + size * 1.42f < float(nearRadius_);
-    const float thresh = size * detail_ * (shown_.contains(k) ? 1.45f : 1.f);   // a tile already on screen keeps its level until well past the boundary: no pulsing back and forth
-    if (k.level > 0 && distance < thresh && !(hidden && k.level <= 3)) {
+    if (k.level > 0 && distance < size * detail_ && !(hidden && k.level <= 3)) {
         bool all = true;
         for (int i = 0; i < 4; ++i) {
             const Key child{k.level - 1, k.x * 2 + (i & 1), k.z * 2 + (i >> 1)};

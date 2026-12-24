@@ -167,16 +167,15 @@ bool Textures::load() {
         }
     });
 
-    auto upload = [&](gl::Texture& t, GLenum format, std::vector<uint8_t> (&levels)[kLevels], GLenum filter, GLenum minFilter) {
+    auto upload = [&](gl::Texture& t, GLenum format, std::vector<uint8_t> (&levels)[kLevels], GLenum filter) {
         t.makeArray(format, kSize, kSize, int(count), kLevels, filter, GL_REPEAT);
         for (int l = 0; l < kLevels; ++l) glTextureSubImage3D(t.id(), l, 0, 0, 0, kSize >> l, kSize >> l, GLsizei(count), GL_RGBA, GL_UNSIGNED_BYTE, levels[l].data());
-        glTextureParameteri(t.id(), GL_TEXTURE_MIN_FILTER, minFilter);
-        glTextureParameterf(t.id(), GL_TEXTURE_MAX_ANISOTROPY, 16.f);
+        if (filter == GL_LINEAR) glTextureParameterf(t.id(), GL_TEXTURE_MAX_ANISOTROPY, 4.f);
+        else glTextureParameteri(t.id(), GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
     };
-    // texels stay nearest, as asked, at every level; anisotropy does the anti-crawling at grazing angles without blending texels into mush
-    upload(colourArray_, GL_SRGB8_ALPHA8, colours, GL_NEAREST, GL_NEAREST_MIPMAP_NEAREST);
-    upload(normalArray_, GL_RGBA8, normals, GL_NEAREST, GL_NEAREST_MIPMAP_NEAREST);
-    upload(surfaceArray_, GL_RGBA8, surfaces, GL_NEAREST, GL_NEAREST_MIPMAP_NEAREST);   // contains codes, which must not be blended
+    upload(colourArray_, GL_SRGB8_ALPHA8, colours, GL_NEAREST);   // crisp texels everywhere, no filtering between them
+    upload(normalArray_, GL_RGBA8, normals, GL_NEAREST);
+    upload(surfaceArray_, GL_RGBA8, surfaces, GL_NEAREST);       // contains codes, which must not be blended
     logf("%zu textures loaded, %d missing", count, missing.load());
     return missing == 0;
 }
