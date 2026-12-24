@@ -31,7 +31,8 @@ Picture pictureAt(vec2 uv, uint style, vec3 world, vec3 normal) {
 }
 // Nearest filtering all the way: a texel is a crisp square at every distance, and the picture never swims or blends.
 vec4 read(sampler2DArray t, Picture p, uint layer) {
-    return textureGrad(t, vec3(clamp(p.uv, 0.5 / 16.0, 15.5 / 16.0), layer), p.dx, p.dy);
+    vec2 wuv = clamp(fract(p.uv), 0.5 / 16.0, 15.5 / 16.0);   // wrap past the edge, never clamp: relief that looks over a rim lands in the next block's picture
+    return textureGrad(t, vec3(wuv, layer), p.dx, p.dy);
 }
 // Surface values contain codes for metals, which must not be blended.
 vec4 readSurface(Picture p, uint layer) { return textureGrad(tSpecular, vec3((floor(p.uv * 16.0) + 0.5) / 16.0, layer), p.dx, p.dy); }
