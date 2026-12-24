@@ -74,7 +74,7 @@ void main() {
 #endif
     vec4 bump = read(tNormal, p, i.layer), s = readSurface(p, i.layer);
 
-    vec2 slope = p.turn * (bump.xy * 2.0 - 1.0);
+    vec2 slope = p.turn * (bump.xy * 2.0 - 1.0) * 0.55;   // relief you read at a glance, not a hole to fall into
     vec3 detail = vec3(slope, sqrt(max(0.05, 1.0 - dot(slope, slope))));
 #ifdef CUTOUT
     if ((i.style >> 25 & 1u) != 0u) n = normalize(vec3(0.0, 1.0, 0.0) + 0.25 * n);   // plants are lit like the ground they stand on

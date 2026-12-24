@@ -171,8 +171,8 @@ bool Textures::load() {
         if (filter == GL_LINEAR) glTextureParameterf(t.id(), GL_TEXTURE_MAX_ANISOTROPY, 4.f);
         else glTextureParameteri(t.id(), GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
     };
-    upload(colourArray_, GL_SRGB8_ALPHA8, colours, GL_LINEAR);   // material.glsl keeps the texels crisp
-    upload(normalArray_, GL_RGBA8, normals, GL_LINEAR);
+    upload(colourArray_, GL_SRGB8_ALPHA8, colours, GL_NEAREST);   // crisp texels everywhere, no filtering between them
+    upload(normalArray_, GL_RGBA8, normals, GL_NEAREST);
     upload(surfaceArray_, GL_RGBA8, surfaces, GL_NEAREST);       // contains codes, which must not be blended
     logf("%zu textures loaded, %d missing", count, missing.load());
     return missing == 0;

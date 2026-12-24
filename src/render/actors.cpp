@@ -15,7 +15,7 @@ struct Part {
     Limb limb;
     float px, py, pz;              // the joint it turns around
     float x, y, z;                 // lower corner towards the front left
-    int w, h, d;
+    float w, h, d;
     const char* texture;
     const char* face = nullptr;    // on the front
     float turnX = 0, turnY = 0, turnZ = 0;
@@ -69,15 +69,31 @@ const std::vector<Part>& partsOf(Creature c) {
         {Tail, 0, 12, 8, -1, 4, 7, 2, 8, 2, "wolf_belly", nullptr, 0.7f}};
     static const std::vector<Part> trout{
         {Body, 0, 0, 0, -1, 1, -4, 2, 4, 8, "trout_side", "trout_face"}, {Tail, 0, 3, 4, -0.5f, 1, 4, 1, 4, 3, "trout_side"}, {Body, 0, 0, 0, -0.5f, 5, -2, 1, 1, 4, "trout_side"}};
+    // The machines that walk the deep places: plate armour, a lit core, piston limbs that come apart into segments.
     static const std::vector<Part> ghoul{
-        {Head, 0, 24, 0, -4, 24, -4, 8, 8, 8, "ghoul_skin", "ghoul_face"}, {Body, 0, 0, 0, -4, 12, -2, 8, 12, 4, "ghoul_shirt"},
-        {ArmA, -6, 22, 0, -8, 12, -2, 4, 12, 4, "ghoul_skin"}, {ArmB, 6, 22, 0, 4, 12, -2, 4, 12, 4, "ghoul_skin"},
-        {LegA, -2, 12, 0, -4, 0, -2, 4, 12, 4, "ghoul_trousers"}, {LegB, 2, 12, 0, 0, 0, -2, 4, 12, 4, "ghoul_trousers"}};
+        {Body, 0, 0, 0, -5, 14, -3, 10, 9, 6, "robot_armour", "walker_chest"}, {Body, 0, 0, 0, -4, 11, -2, 8, 3, 4, "robot_joint"},
+        {Body, 0, 0, 0, -3.5f, 15, 3, 7, 7, 3, "robot_frame"}, {Body, 0, 0, 0, -2, 23, -2, 4, 2, 4, "robot_joint"},
+        {Body, 0, 0, 0, -8, 21, -3, 3, 3, 6, "robot_armour"}, {Body, 0, 0, 0, 5, 21, -3, 3, 3, 6, "robot_armour"},
+        {Head, 0, 25, 0, -4, 25, -4, 8, 7, 8, "robot_armour", "walker_face"},
+        {Head, 0, 25, 0, 3, 32, -0.5f, 1, 5, 1, "robot_joint", nullptr, 0, 0, 0.22f},
+        {Head, 0, 25, 0, 3.6f, 36.5f, -1.2f, 1.6f, 1.6f, 1.6f, "robot_lamp", nullptr, 0, 0, 0.22f},
+        {Head, 0, 25, 0, -5, 27, -2, 1.5f, 3, 4, "robot_joint"}, {Head, 0, 25, 0, 3.5f, 27, -2, 1.5f, 3, 4, "robot_joint"},
+        {ArmA, -6.5f, 22, 0, -8, 15, -1.5f, 3, 7, 3, "robot_armour"}, {ArmA, -6.5f, 22, 0, -8, 8, -1.5f, 3, 7, 3, "robot_joint"}, {ArmA, -6.5f, 22, 0, -8.5f, 5, -2, 4, 3, 4, "robot_joint"},
+        {ArmB, 6.5f, 22, 0, 5, 15, -1.5f, 3, 7, 3, "robot_armour"}, {ArmB, 6.5f, 22, 0, 5, 8, -1.5f, 3, 7, 3, "robot_joint"}, {ArmB, 6.5f, 22, 0, 4.5f, 5, -2, 4, 3, 4, "robot_joint"},
+        {LegA, -2.5f, 11, 0, -4, 6, -2, 3, 5, 3, "robot_armour"}, {LegA, -2.5f, 11, 0, -4, 1, -2, 3, 5, 3, "robot_joint"}, {LegA, -2.5f, 11, 0, -4, 0, -3.5f, 3, 1, 5, "robot_armour"},
+        {LegB, 2.5f, 11, 0, 1, 6, -2, 3, 5, 3, "robot_armour"}, {LegB, 2.5f, 11, 0, 1, 1, -2, 3, 5, 3, "robot_joint"}, {LegB, 2.5f, 11, 0, 1, 0, -3.5f, 3, 1, 5, "robot_armour"}};
     static const std::vector<Part> skeleton{
-        {Head, 0, 24, 0, -4, 24, -4, 8, 8, 8, "bone_white", "skull_face"}, {Body, 0, 0, 0, -1, 12, -1, 2, 12, 2, "bone_white"}, {Body, 0, 0, 0, -4, 22, -2, 8, 1, 4, "bone_white"},
-        {Body, 0, 0, 0, -4, 20, -2, 8, 1, 4, "bone_white"}, {Body, 0, 0, 0, -3, 18, -2, 6, 1, 4, "bone_white"}, {Body, 0, 0, 0, -3, 12, -1.5f, 6, 2, 3, "bone_white"},
-        {ArmA, -5, 22, 0, -6, 12, -1, 2, 12, 2, "bone_white"}, {ArmB, 5, 22, 0, 4, 12, -1, 2, 12, 2, "bone_white"},
-        {LegA, -2, 12, 0, -3, 0, -1, 2, 12, 2, "bone_white"}, {LegB, 2, 12, 0, 1, 0, -1, 2, 12, 2, "bone_white"}};
+        {Body, 0, 0, 0, -4, 13, -2.5f, 8, 10, 5, "robot_frame", "shooter_chest"}, {Body, 0, 0, 0, -3, 11, -2, 6, 2, 4, "robot_joint"},
+        {Body, 0, 0, 0, -2.5f, 24, -2, 5, 2, 4, "robot_joint"}, {Body, 0, 0, 0, 2.5f, 15, 2.5f, 5, 7, 2, "robot_frame"},
+        {Head, 0, 26, 0, -3.5f, 26, -3.5f, 7, 6, 7, "robot_frame", "shooter_face"},
+        {Head, 0, 26, 0, -3, 32, -0.5f, 0.8f, 6, 0.8f, "robot_joint", nullptr, 0, 0, -0.3f},
+        {Head, 0, 26, 0, -3.9f, 37.4f, -2.1f, 1.4f, 1.4f, 1.4f, "robot_eye_red", nullptr, 0, 0, -0.3f},
+        {Head, 0, 26, 0, -4.5f, 28, -1.5f, 1, 2.5f, 3, "robot_joint"}, {Head, 0, 26, 0, 3.5f, 28, -1.5f, 1, 2.5f, 3, "robot_joint"},
+        {ArmA, -5.5f, 23, 0, -6.5f, 16, -1, 2.5f, 7, 2.5f, "robot_frame"}, {ArmA, -5.5f, 23, 0, -6.5f, 10, -1, 2.5f, 6, 2.5f, "robot_joint"}, {ArmA, -5.5f, 23, 0, -7, 8, -1.5f, 3, 2, 3, "robot_joint"},
+        {ArmB, 5.5f, 23, 0, 4, 16, -1, 2.5f, 7, 2.5f, "robot_frame"}, {ArmB, 5.5f, 23, 0, 4, 10, -1, 2.5f, 6, 2.5f, "robot_joint"},
+        {ArmB, 5.5f, 23, 0, 3.5f, 9, -7, 4, 3, 9, "robot_joint"}, {ArmB, 5.5f, 23, 0, 4, 10.2f, -11, 2, 1.6f, 4, "robot_frame"}, {ArmB, 5.5f, 23, 0, 4.2f, 10.4f, -13, 1.6f, 1.2f, 2, "robot_eye_red"},
+        {LegA, -2, 11, 0, -3, 6, -1.5f, 2.5f, 5, 2.5f, "robot_frame"}, {LegA, -2, 11, 0, -3, 1, -1.5f, 2.5f, 5, 2.5f, "robot_joint"}, {LegA, -2, 11, 0, -3, 0, -3, 2.5f, 1, 4.5f, "robot_frame"},
+        {LegB, 2, 11, 0, 0.5f, 6, -1.5f, 2.5f, 5, 2.5f, "robot_frame"}, {LegB, 2, 11, 0, 0.5f, 1, -1.5f, 2.5f, 5, 2.5f, "robot_joint"}, {LegB, 2, 11, 0, 0.5f, 0, -3, 2.5f, 1, 4.5f, "robot_frame"}};
     static const std::vector<Part> spider = [] {
         std::vector<Part> p{{Head, 0, 6, -3, -4, 3, -10, 8, 7, 7, "spider_shell", "spider_face"}, {Body, 0, 0, 0, -3, 4, -3, 6, 6, 6, "spider_shell"}, {Body, 0, 0, 0, -5, 3.5f, 3, 10, 9, 12, "spider_shell"}};
         for (int i = 0; i < 8; ++i) {
@@ -251,13 +267,9 @@ void Actors::addWorld(const Session& s, const View& view, float t, bool showPlay
         for (const Part& p : partsOf(m.kind)) {
             if (p.wool && m.shorn) continue;
             const int skin = layer(p.texture);
-            add(bodies_, models_.box(p.w, p.h, p.d, skin, p.face ? layer(p.face) : skin), at * poseOf(p, pose), look);
+            add(bodies_, models_.box(int(p.w + 0.5f), int(p.h + 0.5f), int(p.d + 0.5f), skin, p.face ? layer(p.face) : skin), at * poseOf(p, pose), look);
         }
-        if (m.kind == Creature::Skeleton) {
-            static const ItemId bow = item("bow");
-            const Mat4 hand = around(Vec3{5, 22, 0} * kPx, Mat4::rotateX(pose.armB)) * Mat4::translate(Vec3{5, 11, 0} * kPx) * Mat4::rotateX(-0.2f) * Mat4::rotateY(kPi * 0.5f) * Mat4::scale({0.8f, 0.8f, 0.8f}) * Mat4::translate({-0.5f, -0.5f, -0.5f});
-            addItem(bodies_, bow, at * hand, look);
-        }
+        // the shooter's blaster is built into its model, so it comes up with the aiming arm on its own
     }
 
     for (const Drop& d : s.drops) {
@@ -320,7 +332,7 @@ void Actors::addPlayer(std::vector<Piece>& to, const Session& s, const View& vie
     if (p.pain > 0.5f) look.glow = {0.7f, 0.02f, 0.01f, 0.5f};
     for (const Part& b : playerParts()) {
         const int skin = layer(b.texture);
-        add(to, models_.box(b.w, b.h, b.d, skin, b.face ? layer(b.face) : skin), at * Mat4::scale({0.94f, 0.94f, 0.94f}) * poseOf(b, pose), look);
+        add(to, models_.box(int(b.w + 0.5f), int(b.h + 0.5f), int(b.d + 0.5f), skin, b.face ? layer(b.face) : skin), at * Mat4::scale({0.94f, 0.94f, 0.94f}) * poseOf(b, pose), look);
     }
     if (!p.hand().empty()) {
         const Model& m = models_.item(p.hand().item);
@@ -342,31 +354,38 @@ void Actors::addHands(const Hands& h, const Session& s, const View& view, const 
     const float hit = std::sin(std::sqrt(h.swing) * kPi), whip = std::sin(h.swing * h.swing * kPi);
     const Mat4 frame = back * Mat4::scale({k, k, 1}) * Mat4::translate({h.sway[0] + std::sin(beat) * 0.018f * h.bob, h.sway[1] - std::fabs(std::cos(beat)) * 0.022f * h.bob - (1.f - raise) * 0.55f, 0});
 
-    if (h.item == 0) {   // the bare arm, from the shoulder to the fist
-        const Vec3 shoulder{0.66f, -0.80f, -0.22f}, fist{0.40f - hit * 0.30f, -0.33f + hit * 0.10f - whip * 0.12f, -0.78f - whip * 0.18f};
+    // The arm, from the shoulder to the fist. It is there holding something too, and the thing sits in the fist.
+    const Vec3 shoulder{0.66f, -0.80f, -0.22f}, fist{0.40f - hit * 0.30f, -0.33f + hit * 0.10f - whip * 0.12f, -0.78f - whip * 0.18f};
+    {
         const Mat4 arm = frame * Mat4::translate(shoulder) * upTowards(fist - shoulder);
         const int skin = layer("player_skin"), shirt = layer("player_shirt");
         const float length = bc::length(fist - shoulder) * 16.f / 12.f;
         const Mat4 size = Mat4::scale({0.60f, length, 0.60f});
         add(hands_, models_.box(4, 6, 4, skin, skin), arm * size * Mat4::translate(Vec3{-2, 6, -2} * kPx), l);
         add(hands_, models_.box(4, 6, 4, shirt, shirt), arm * size * Mat4::translate(Vec3{-2, 0, -2} * kPx), l);
-        return;
     }
+    if (h.item == 0) return;
     const Item& i = itemInfo(h.item);
     const Model& m = models_.item(h.item);
+    if (i.places && info(i.places).emission) {   // held, a lamp shines as brightly as placed; the eye's own light would leave it dark
+        const uint16_t e = info(i.places).emission;
+        l.light.x = std::max(l.light.x, float(e >> 8 & 15) / 15.f * 0.9f);
+        l.light.y = std::max(l.light.y, float(e >> 4 & 15) / 15.f * 0.9f);
+        l.light.z = std::max(l.light.z, float(e & 15) / 15.f * 0.9f);
+    }
     Mat4 at = frame;
     const float bite = i.kind == ItemKind::Food ? std::min(1.f, h.pull * 5.f) : 0.f;
     if (bite > 0) at = at * Mat4::translate({-0.38f * bite, 0.08f + 0.03f * std::fabs(std::sin(h.pull * 21.f)), 0.12f * bite});
     if (i.kind == ItemKind::Tool) {   // the head leans forward and to the middle; a blow swings it down
-        at = at * Mat4::translate({0.50f - hit * 0.30f, -0.52f + hit * 0.16f, -0.86f - whip * 0.10f}) * Mat4::rotateX(-whip * 1.15f) * Mat4::rotateZ(whip * 0.35f) * Mat4::rotateY(radians(-66.f)) * Mat4::rotateZ(radians(60.f)) * Mat4::scale({0.62f, 0.62f, 0.62f}) * Mat4::translate({-0.24f, -0.24f, -0.47f});
+        at = at * Mat4::translate(fist + Vec3{0.08f, -0.06f, -0.04f}) * Mat4::rotateX(-whip * 1.15f) * Mat4::rotateZ(whip * 0.35f) * Mat4::rotateY(radians(-66.f)) * Mat4::rotateZ(radians(60.f)) * Mat4::scale({0.62f, 0.62f, 0.62f}) * Mat4::translate({-0.24f, -0.24f, -0.47f});
     } else if (i.kind == ItemKind::Bow) {
-        at = at * Mat4::translate({0.46f - 0.26f * h.pull, -0.44f + 0.12f * h.pull, -0.80f + 0.08f * h.pull}) * Mat4::rotateY(radians(-72.f - 6.f * h.pull)) * Mat4::rotateZ(radians(45.f)) * Mat4::scale({0.70f, 0.70f, 0.70f}) * Mat4::translate({-0.5f, -0.5f, -0.47f});
+        at = at * Mat4::translate(fist + Vec3{0.04f, -0.04f, -0.02f} + Vec3{-0.26f * h.pull, 0.12f * h.pull, 0.08f * h.pull}) * Mat4::rotateY(radians(-72.f - 6.f * h.pull)) * Mat4::rotateZ(radians(45.f)) * Mat4::scale({0.70f, 0.70f, 0.70f}) * Mat4::translate({-0.5f, -0.5f, -0.47f});
     } else if (m.flat) {
-        at = at * Mat4::translate({0.50f - hit * 0.32f, -0.38f + hit * 0.16f, -0.84f - whip * 0.24f}) * Mat4::rotateX(-whip * 0.5f) * Mat4::rotateY(radians(-14.f) + hit * 0.4f) * Mat4::rotateZ(radians(4.f)) * Mat4::scale({0.40f, 0.40f, 0.40f}) * Mat4::translate({-0.5f, -0.45f, -0.47f});
+        at = at * Mat4::translate(fist + Vec3{0.08f, -0.02f, -0.03f}) * Mat4::rotateX(-whip * 0.5f) * Mat4::rotateY(radians(-14.f) + hit * 0.4f) * Mat4::rotateZ(radians(4.f)) * Mat4::scale({0.40f, 0.40f, 0.40f}) * Mat4::translate({-0.5f, -0.45f, -0.47f});
     } else {
         const Vec3 span = m.high - m.low, middle = (m.low + m.high) * 0.5f;
         const float size = 0.38f / std::max({span.x, span.y, span.z, 0.8f});
-        at = at * Mat4::translate({0.58f - hit * 0.30f, -0.44f + hit * 0.14f, -0.92f - whip * 0.22f}) * Mat4::rotateY(radians(-46.f) + hit * 0.6f) * Mat4::rotateX(-whip * 0.4f) * Mat4::scale({size, size, size}) * Mat4::translate(-middle);
+        at = at * Mat4::translate(fist + Vec3{0.14f, -0.06f, -0.08f}) * Mat4::rotateY(radians(-46.f) + hit * 0.6f) * Mat4::rotateX(-whip * 0.4f) * Mat4::scale({size, size, size}) * Mat4::translate(-middle);
     }
     addItem(hands_, h.item, at, l);
 }

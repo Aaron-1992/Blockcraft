@@ -7,12 +7,12 @@
 
 namespace bc {
 
-enum class Action : uint8_t { Forward, Back, Left, Right, Jump, Sneak, Sprint, Inventory, Drop, Pick, Camera, HideHud, Debug, Screenshot, Count };
+enum class Action : uint8_t { Forward, Back, Left, Right, Jump, Sneak, Sprint, Inventory, Drop, Pick, Camera, HideHud, Debug, Screenshot, Zoom, GameMode, DebugView, Count };
 struct ActionInfo { const char* name; const char* label; int key; };
 extern const ActionInfo kActions[size_t(Action::Count)];
 
 struct Settings {
-    static constexpr const char* kPresets[5] = {"Low", "Medium", "High", "Ultra", "Custom"};
+    static constexpr const char* kPresets[6] = {"Low", "Medium", "High", "Ultra", "Insane", "Custom"};
 
     GraphicsOptions graphics;
     int preset = 2;                 // index in kPresets

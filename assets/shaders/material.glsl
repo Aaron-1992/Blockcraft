@@ -29,11 +29,9 @@ Picture pictureAt(vec2 uv, uint style, vec3 world, vec3 normal) {
     p.uv = f;
     return p;
 }
-// Close up a texel is a crisp square whose edge is one pixel wide; from afar this is ordinary filtering.
+// Nearest filtering all the way: a texel is a crisp square at every distance, and the picture never swims or blends.
 vec4 read(sampler2DArray t, Picture p, uint layer) {
-    vec2 at = p.uv * 16.0, seam = floor(at + 0.5), wide = clamp(max(abs(p.dx), abs(p.dy)) * 16.0, 1e-4, 1.0);
-    at = clamp(seam + clamp((at - seam) / wide, -0.5, 0.5), 0.5, 15.5);
-    return textureGrad(t, vec3(at / 16.0, layer), p.dx, p.dy);
+    return textureGrad(t, vec3(clamp(p.uv, 0.5 / 16.0, 15.5 / 16.0), layer), p.dx, p.dy);
 }
 // Surface values contain codes for metals, which must not be blended.
 vec4 readSurface(Picture p, uint layer) { return textureGrad(tSpecular, vec3((floor(p.uv * 16.0) + 0.5) / 16.0, layer), p.dx, p.dy); }

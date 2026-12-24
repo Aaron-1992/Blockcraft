@@ -236,7 +236,7 @@ void Terrain::Area::shapeLandforms(Column& c, float& h, float x, float z, const 
     const float inland = smoothstep(2.f, 9.f, h);
 
     // rolling ground, so that plains are never a table
-    h += flat * inland * (4.5f * fbm2(x * (1 / 130.f), z * (1 / 130.f), 3, s + 20) + 1.1f * perlin2(x * (1 / 21.f), z * (1 / 21.f), s + 21));
+    h += flat * inland * (4.5f * fbm2(x * (1 / 130.f), z * (1 / 130.f), 3, s + 20) + 0.4f * perlin2(x * (1 / 29.f), z * (1 / 29.f), s + 21));
     if (h < 0) h += 5.f * fbm2(x * (1 / 80.f), z * (1 / 80.f), 3, s + 22) * smoothstep(-2.f, -14.f, h);
 
     // beaches: ease the last blocks above and below the waterline
@@ -258,7 +258,7 @@ void Terrain::Area::shapeLandforms(Column& c, float& h, float x, float z, const 
     if (mesa > 0.01f) {
         const float lift = h + 26.f * smoothstep(-0.05f, 0.20f, fbm2(x * (1 / 260.f), z * (1 / 260.f), 4, s + 40));
         const float edge = 3.5f * perlin2(x * (1 / 18.f), z * (1 / 18.f), s + 41);
-        float stepped = terrace(lift + edge, 17.f, 0.09f) + 1.5f;
+        float stepped = terrace(lift + edge, 17.f, 0.20f) + 1.5f;
         const float slot = std::fabs(perlin2(x * (1 / 170.f), z * (1 / 170.f), s + 42) + 0.12f * perlin2(x * (1 / 30.f), z * (1 / 30.f), s + 43));
         stepped = lerp(stepped, std::min(stepped, 7.f + 0.12f * stepped), smoothstep(0.055f, 0.022f, slot));
         h = lerp(h, stepped, mesa);
@@ -267,7 +267,7 @@ void Terrain::Area::shapeLandforms(Column& c, float& h, float x, float z, const 
 
     // sediment country elsewhere: ledges and cliff bands on the slopes
     const float ledges = smoothstep(0.05f, 0.25f, fbm2(x * (1 / 900.f), z * (1 / 900.f), 2, s + 45)) * smoothstep(0.35f, 0.7f, c.slope) * (1 - mesa);
-    if (ledges > 0.01f) h = lerp(h, terrace(h + 2.5f * perlin2(x * (1 / 25.f), z * (1 / 25.f), s + 46), 13.f, 0.17f), ledges * 0.85f);
+    if (ledges > 0.01f) h = lerp(h, terrace(h + 2.5f * perlin2(x * (1 / 25.f), z * (1 / 25.f), s + 46), 13.f, 0.30f), ledges * 0.55f);
 
     // karst: steep green towers over warm wet lowland
     const float karst = smoothstep(0.52f, 0.66f, wet) * smoothstep(0.20f, 0.32f, t) * smoothstep(0.10f, 0.22f, t_.karstRegion(x, z)) * inland *
@@ -334,17 +334,22 @@ void Terrain::Area::shapeVolcanoes(Column& c, float& h, float x, float z, float&
         const float dx = x - v.x, dz = z - v.z, wobble = 1.f + 0.13f * perlin2(x * (1 / 41.f), z * (1 / 41.f), t_.seed_ + 80);
         const float d = std::sqrt(dx * dx + dz * dz) * wobble;
         c.volcanic = std::max(c.volcanic, smoothstep(v.radius * 1.45f, v.radius * 0.55f, d) * (v.active ? 1.f : 0.75f));
-        if (d > v.crater * 1.9f) continue;
-        // The atlas cannot resolve the summit: cut the crater into it here. All heights hang on the rim.
+        if (d > v.radius * 1.12f) continue;
+        // The atlas cannot resolve the summit: cut the crater into a cone that blends back into the land over the whole
+        // flank, so no ring of cliff is left where the shaping stops.
         const float rim = v.height * std::pow(1.f - v.crater / v.radius, 1.75f) + std::max(0.f, macro(v.x + v.radius * 1.05f, v.z).height) * 0.8f;
-        const float depth = 14.f + v.crater * 0.55f, r = d / v.crater;
-        const float bowl = rim - depth * (1.f - r * r);
+        const float depth = 12.f + v.crater * 0.42f, r = d / v.crater;
+        float profile;
         if (r < 1.f) {
-            h = std::min(h, bowl);
+            profile = rim - depth * (1.f - r * r);
             (v.active ? lavaLevel : craterLake) = rim - depth * 0.42f;
         } else {
-            h = std::min(std::max(h, rim - (r - 1.f) * v.crater * 0.7f), rim + 5.f * perlin2(x * (1 / 17.f), z * (1 / 17.f), t_.seed_ + 81) + 3.f);
+            const float down = (d - v.crater) / std::max(v.radius - v.crater, 1.f);
+            profile = rim * std::pow(std::max(1.f - down * 0.92f, 0.f), 1.3f) + 2.5f * perlin2(x * (1 / 19.f), z * (1 / 19.f), t_.seed_ + 81);
         }
+        const float w = smoothstep(v.radius * 1.1f, v.radius * 0.82f, d);
+        h = lerp(h, std::min(h, profile + std::max(0.f, h - rim) * 0.25f), w * (r < 1.f ? 1.f : 0.85f));
+        if (r < 1.f) h = std::min(h, profile);
         c.roughness = 0;
     }
 }

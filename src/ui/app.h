@@ -58,6 +58,7 @@ private:
     void hear(const Scene& scene);
     void tune(float dt);
     void openOver(Over o);
+    void runCommand(const std::string& line);
     bool savePicture(const std::filesystem::path& file);
 
     StartOptions start_;
@@ -87,6 +88,9 @@ private:
 
     // feel of the camera
     float fov_ = 70, scrollRest_ = 0, forwardTap_ = 9, sway_[2] = {0, 0}, clock_ = 0;
+    float zoomT_ = 0;
+    bool commandOpen_ = false;
+    std::string command_;
     bool sprintLatch_ = false;
     // measuring
     std::deque<float> frames_;

@@ -381,6 +381,8 @@ void Renderer::drawGeometry() {
 
 void Renderer::drawLand() {
     using Pass = ChunkRenderer::Pass;
+    const bool wire = options_.debugView & 4;
+    if (wire) glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
     glEnable(GL_CULL_FACE);
     solid_.use();
     chunks_.draw(Pass::Solid, occlusion_);
@@ -393,6 +395,7 @@ void Renderer::drawLand() {
     chunks_.draw(Pass::Cutout, occlusion_);
     glEnable(GL_CULL_FACE);
     distant_.draw(occlusion_);
+    if (wire) glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 }
 
 void Renderer::drawClouds() {
@@ -449,7 +452,6 @@ void Renderer::drawWater() {
     glDepthMask(GL_FALSE);
     water_.set("uLiquids", 0);
     chunks_.draw(ChunkRenderer::Pass::Blended, occlusion_);
-    specks_.drawLines(height_);
     glDisable(GL_BLEND);
     glDisable(GL_DEPTH_TEST);
 }

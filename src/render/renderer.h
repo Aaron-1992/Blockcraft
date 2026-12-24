@@ -22,6 +22,7 @@ struct GraphicsOptions {
     int shadows = 2;               // 0 off, 1 small, 2 good, 3 fine
     int clouds = 2;                // 0 off, 1 simple, 2 good
     bool mist = true, reflections = true, parallax = true, smoothing = true, bushyLeaves = true, bloom = true, sway = false;
+    int debugView = 0;               // bits: 1 hitboxes, 2 chunk borders, 4 wireframe
     float gamma = 2.2f;
     bool operator==(const GraphicsOptions&) const = default;
 };
@@ -41,6 +42,7 @@ struct Scene {
     const Session* session = nullptr;   // creatures, things and particles; nullptr = only the land
     float between = 1;             // how far it is from the last tick to the next
     bool outline = false, showPlayer = false;
+    int debug = 0;
     Hands hands;
 };
 Vec3 lookDirection(float yaw, float pitch);   // yaw 0 = north (-Z), growing to the right

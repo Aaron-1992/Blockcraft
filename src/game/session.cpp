@@ -127,10 +127,12 @@ void Session::ignite(IVec3 p, float fuse) {
     bombs.push_back(t);
     sound({.cue = Cue::Fuse, .pos = middleOf(p)});
 }
-void Session::fall(IVec3 p, BlockState s) {
+void Session::fall(IVec3 p, BlockState s, Vec3 vel, bool drops) {
     FallingBlock f;
     f.body = small({p.x + 0.5, double(p.y), p.z + 0.5}, 0.98f);
+    f.body.vel = vel;
     f.state = s;
+    f.drops = drops;
     falling.push_back(f);
 }
 
@@ -270,7 +272,7 @@ void Session::tickThings() {
         const IVec3 p = f.body.pos.floor();
         if (!f.body.grounded) return f.body.pos.y < -10 || f.age > 1200;
         const BlockState there = world.block(p);
-        if (there == 0 || blockOf(there).replaceable) world.setBlock(p, f.state);
+        if (!f.drops && (there == 0 || blockOf(there).replaceable)) world.setBlock(p, f.state);
         else drop({ItemRegistry::get().ofBlock(f.state), 1, 0}, f.body.middle());
         sound({.cue = Cue::Place, .pos = f.body.pos, .material = blockOf(f.state).sound});
         return true;

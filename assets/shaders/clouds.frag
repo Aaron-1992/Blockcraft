@@ -50,6 +50,6 @@ void main() {
     vec2 old = was.xy / was.w * 0.5 + 0.5;
     if (was.w > 0.0 && all(greaterThan(old, vec2(0.0))) && all(lessThan(old, vec2(1.0))) && depth <= 0.0) {
         vec4 before = texture(tBefore, old);
-        if (before.a >= 0.0) oColour = mix(before, oColour, 0.12);
+        if (before.a >= 0.0) oColour = mix(before, oColour, 0.30);   // kept clouds drift with the world, not just the camera: do not lean on them
     }
 }

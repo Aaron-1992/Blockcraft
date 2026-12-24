@@ -159,11 +159,22 @@ void Player::work(Session& s, const Controls& c, float dt) {
 
     if (c.attacked && aimed) {
         swing = 1;
-        const bool heavy = !body.grounded && body.vel.y < -1.f && !flying;
-        s.creatures.strike(s, aimed, tool.damage * (heavy ? 1.5f : 1.f) * (creative() ? 3.f : 1.f), direction(), true);
-        if (tool.durability) wear(tool.kind == ItemKind::Tool && tool.tool != Tool::Sword ? 2 : 1);
-        tire(0.1f);
-        breakPause_ = 0.3f;
+        if (useDelay_ <= 0) {   // a blow takes the time its weapon needs; swinging at air all day hits nothing
+            const float cool = tool.kind == ItemKind::Tool ? (tool.tool == Tool::Sword ? 0.38f : tool.tool == Tool::Axe ? 0.62f : 0.52f) : 0.5f;
+            useDelay_ = cool;
+            const bool heavy = !body.grounded && body.vel.y < -1.f && !flying;
+            float damage = tool.damage * (heavy ? 1.5f : 1.f) * (creative() ? 3.f : 1.f);
+            if (const Mob* m = s.creatures.find(aimed)) {
+                const float reach = float(length(m->body.middle() - eye()));
+                damage *= std::clamp(1.18f - reach / 4.6f, 0.55f, 1.f);   // a blow landed at full stretch has little behind it
+                const Vec3 fwd{std::sin(m->yaw), 0, -std::cos(m->yaw)}, toMe = normalize(eye() - m->body.middle());
+                if (dot(fwd, toMe) < -0.3f) damage *= 1.5f;   // struck from behind, where it never saw
+            }
+            s.creatures.strike(s, aimed, damage, direction(), true);
+            if (tool.durability) wear(tool.kind == ItemKind::Tool && tool.tool != Tool::Sword ? 2 : 1);
+            tire(0.1f);
+            breakPause_ = 0.3f;
+        }
     } else if (c.attacked) swing = 1;
 
     // --- digging

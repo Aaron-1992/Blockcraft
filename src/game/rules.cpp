@@ -220,8 +220,24 @@ void Rules::tick() {
         waiting_[size_t(d.task)].erase(d.pos);
         if (!w.chunkAt(d.pos.x, d.pos.z)) continue;
         if (d.task == Task::Flow) flow(d.pos);
-        if (d.task == Task::Fell && isLog(w.block(d.pos))) dig(d.pos, nullptr, true);
-        if (d.task == Task::Leaf && info(w.block(d.pos)).shape == Shape::Leaves && !holdsLeaf(d.pos)) {
+        if (d.task == Task::Fell && isLog(w.block(d.pos))) {
+            const BlockState s = w.block(d.pos);
+            int above = 0;
+            while (above < 80 && !hasFlag(w.block(d.pos + IVec3{0, -above - 1, 0}), kSolid)) ++above;
+            Vec3 away{float(d.pos.x) + 0.5f - float(s_.player.body.pos.x), 0, float(d.pos.z) + 0.5f - float(s_.player.body.pos.z)};
+            if (length(away) < 0.5f) away = Vec3{rng_.range(-1.f, 1.f), 0, rng_.range(-1.f, 1.f)};
+            away = normalize(away);
+            const float speed = std::min(1.6f + float(above) * 0.4f, 8.f);
+            s_.particles.crumbs(w, d.pos, s, 8);
+            w.setBlock(d.pos, 0);
+            s_.fall(d.pos, s, away * speed + Vec3{0, 1.1f, 0}, true);
+        }
+        if (d.task == Task::Leaf && info(w.block(d.pos)).shape == Shape::Leaves) {
+            if (holdsLeaf(d.pos)) {
+                if (++leafTries_[d.pos] < 60) later(d.pos, Task::Leaf, 8);
+                continue;
+            }
+            leafTries_.erase(d.pos);
             const BlockState s = w.block(d.pos);
             for (const ItemStack& i : dropsOf(s, nullptr, rng_.next())) s_.drop(i, {d.pos.x + 0.5, d.pos.y + 0.5, d.pos.z + 0.5});
             s_.particles.crumbs(w, d.pos, s, 6);
@@ -417,7 +433,7 @@ void Rules::logGone(IVec3 p) {
     for (int y = -6; y <= 6; ++y)
         for (int z = -6; z <= 6; ++z)
             for (int x = -6; x <= 6; ++x)
-                if (const IVec3 q = p + IVec3{x, y, z}; info(w.block(q)).shape == Shape::Leaves && info(w.block(q)).meta == 0) later(q, Task::Leaf, rng_.range(20, 160));
+                if (const IVec3 q = p + IVec3{x, y, z}; info(w.block(q)).shape == Shape::Leaves && info(w.block(q)).meta == 0) later(q, Task::Leaf, rng_.range(4, 34));
 
     // What is left of the trunk comes down when nothing carries it any more - unless it is somebody's log cabin.
     std::vector<IVec3> logs;
@@ -441,9 +457,16 @@ void Rules::logGone(IVec3 p) {
         visit(q);
     }
     if (leaves < 5) return;
+    for (const IVec3& l : logs)   // the whole canopy, not only what grew near the cut, lets go as the trunk comes down
+        for (int y = -3; y <= 3; ++y)
+            for (int z = -3; z <= 3; ++z)
+                for (int x = -3; x <= 3; ++x)
+                    if (const IVec3 q = l + IVec3{x, y, z}; info(w.block(q)).shape == Shape::Leaves && info(w.block(q)).meta == 0) later(q, Task::Leaf, rng_.range(4, 34));
     if (logs.size() > 3) s_.sound({.cue = Cue::Timber, .pos = {p.x + 0.5, p.y + 2.0, p.z + 0.5}, .volume = 1.6f});
     std::sort(logs.begin(), logs.end(), [](IVec3 a, IVec3 b) { return a.y < b.y; });
-    for (size_t i = 0; i < logs.size(); ++i) later(logs[i], Task::Fell, 2 + (logs[i].y - logs[0].y) + int(i % 3));
+    // It topples from the top: the crown goes first and fastest, the stump end last, like a tree going over at the cut.
+    const int top = logs.back().y;
+    for (size_t i = 0; i < logs.size(); ++i) later(logs[i], Task::Fell, 2 + (top - logs[i].y) + int(i % 3));
 }
 
 bool Rules::holdsLeaf(IVec3 p) const {

@@ -314,8 +314,15 @@ void Generator::hangIslands(Work& w) const {
                 }
                 for (int y = top + 1; y <= c.islandWater; ++y) w.v[at(x, y, z)] = B.water;
             }
-            if (c.fallTop >= 0)
-                for (int y = c.fallTop; y > w.ground[i] && w.v[at(x, y, z)] == 0; --y) w.v[at(x, y, z)] = BlockState(B.water + 8);
+            if (c.fallTop >= 0) {
+                // A fall off the island's edge, thinning as it drops and giving out long before the ground: a solid
+                // pillar of water to the valley floor looked like a mistake glued to the island's underside.
+                const int lowest = std::max(w.ground[i] + 1, c.fallTop - 38);
+                for (int y = c.fallTop; y >= lowest && w.v[at(x, y, z)] == 0; --y) {
+                    if (y < c.fallTop - 20 && hash3(w.x0 + x, y, w.z0 + z, seed_ + 5) % 3 == 0) continue;
+                    w.v[at(x, y, z)] = BlockState(B.water + 8);
+                }
+            }
         }
 }
 

@@ -18,20 +18,18 @@ out vec4 oColour;
 
 vec3 stars(vec3 dir) {
     vec3 d = vec3(dir.x * uTurn.x + dir.y * uTurn.y, dir.y * uTurn.x - dir.x * uTurn.y, dir.z);   // turns with the sun
-    vec3 a = abs(d);
-    vec2 uv = a.x > a.y && a.x > a.z ? d.yz / a.x : a.y > a.z ? d.xz / a.y : d.xy / a.z;
-    float face = a.x > a.y && a.x > a.z ? sign(d.x) : a.y > a.z ? 2.0 + sign(d.y) : 4.0 + sign(d.z);
-    vec2 cell = uv * 110.0, id = floor(cell);
-    uint h = hash(uvec3(ivec3(id, face)) + 100u);
+    // Cells in direction space, hashed in 3D: no cube faces, so no seams anywhere in the night sky.
+    vec3 cell = d * 90.0, id = floor(cell);
+    uint h = hash(uvec3(ivec3(id)) + 100u);
     vec3 light = vec3(0.0);
     float band = exp(-sq(dot(d, normalize(vec3(0.35, 0.5, 0.79)))) * 9.0);
-    if (unit(h) < 0.05 + 0.17 * band) {
-        vec2 at = id + 0.2 + 0.6 * vec2(unit(hash(h)), unit(hash(h + 7u)));
+    if (unit(h) < 0.06 + 0.20 * band) {
+        vec3 at = id + 0.2 + 0.6 * vec3(unit(hash(h)), unit(hash(h + 7u)), unit(hash(h + 11u)));
         float size = unit(hash(h + 3u)), warm = unit(hash(h + 5u));
-        light = exp(-dot(cell - at, cell - at) * 60.0) * (0.06 + 1.3 * pow(size, 11.0)) * mix(vec3(0.72, 0.84, 1.15), vec3(1.15, 0.92, 0.72), warm);
+        light = exp(-dot(cell - at, cell - at) * 55.0) * (0.05 + 1.2 * pow(size, 11.0)) * mix(vec3(0.72, 0.84, 1.15), vec3(1.15, 0.92, 0.72), warm);
         light *= 0.75 + 0.25 * sin(uCameraFract.w * (2.0 + 4.0 * warm) + float(h & 255u));
     }
-    float cloudy = valueNoise(uv * 5.0 + face) * 0.6 + valueNoise(uv * 13.0 + face) * 0.4;
+    float cloudy = valueNoise(d.xy * 7.0 + d.z * 3.0) * 0.6 + valueNoise(d.yz * 17.0 - d.x * 5.0) * 0.4;
     light += band * smoothstep(0.35, 0.95, cloudy) * vec3(0.010, 0.012, 0.019);
     return light * uTurn.z * smoothstep(-0.02, 0.16, dir.y);
 }

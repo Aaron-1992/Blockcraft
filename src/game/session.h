@@ -16,7 +16,7 @@ namespace bc {
 
 struct Drop { Body body; ItemStack stack; int age = 0, wait = 10; };
 struct Arrow { DVec3 pos, last; Vec3 vel; float damage = 2; int age = 0; bool stuck = false, byPlayer = false, snowball = false; };
-struct FallingBlock { Body body; BlockState state = 0; int age = 0; };
+struct FallingBlock { Body body; BlockState state = 0; int age = 0; bool drops = false; };   // drops: lands as an item, not a block (felled logs)
 struct LitTnt { Body body; float fuse = 4; };
 
 struct Weather {
@@ -48,7 +48,7 @@ public:
     void toss(ItemStack s, DVec3 at, Vec3 vel);
     void shoot(DVec3 at, Vec3 vel, float damage, bool byPlayer, bool snowball = false);
     void ignite(IVec3 p, float fuse);
-    void fall(IVec3 p, BlockState s);
+    void fall(IVec3 p, BlockState s, Vec3 vel = {}, bool drops = false);
     void sleep(IVec3 bed);
     void playerDied();
 

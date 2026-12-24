@@ -2,6 +2,7 @@
 #pragma once
 #include <optional>
 #include <queue>
+#include <unordered_map>
 #include <unordered_set>
 
 #include "core/random.h"
@@ -47,6 +48,7 @@ private:
     Session& s_;
     std::priority_queue<Due> due_;
     std::unordered_set<IVec3, PosHash> waiting_[3];
+    std::unordered_map<IVec3, int, PosHash> leafTries_;   // leaves still held by a falling trunk get asked again
     Rng rng_{99};
 };
 
