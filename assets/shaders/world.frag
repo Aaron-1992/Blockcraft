@@ -26,7 +26,7 @@ layout(location = 3) out vec4 oLight;      // block light, sky light
 void sink(inout Picture p, vec3 toEye, vec3 n) {
     float ndv = clamp(dot(toEye, n), 0.0, 1.0);
     vec2 bf = fract(p.uv);
-    float edge = smoothstep(0.0, 0.10, min(min(bf.x, 1.0 - bf.x), min(bf.y, 1.0 - bf.y)));   // no relief cliff at a block seam...
+    float edge = smoothstep(0.0, 0.16, min(min(bf.x, 1.0 - bf.x), min(bf.y, 1.0 - bf.y)));   // no relief cliff at a block seam...
     float fade = smoothstep(24.0, 10.0, length(i.position)) * smoothstep(0.03, 0.5, ndv) * edge;   // ...and none at a silhouette, where the eye should see past the edge
     if (fade <= 0.0) return;
     vec2 flow = vec2(dot(toEye, i.right), dot(toEye, i.down)) * p.turn;
@@ -77,7 +77,10 @@ void main() {
 #endif
     vec4 bump = read(tNormal, p, i.layer), s = readSurface(p, i.layer);
 
-    vec2 slope = p.turn * (bump.xy * 2.0 - 1.0) * 0.62;   // relief you read at a glance, not a hole to fall into
+    // Relief lives in the middle of the face and dies out at its borders and with distance: no outlines round blocks, no shimmer far away.
+    vec2 uvf = fract(i.uv);
+    float relief = smoothstep(0.0, 0.16, min(min(uvf.x, 1.0 - uvf.x), min(uvf.y, 1.0 - uvf.y))) * smoothstep(44.0, 16.0, length(i.position));
+    vec2 slope = p.turn * (bump.xy * 2.0 - 1.0) * 0.5 * relief;
     vec3 detail = vec3(slope, sqrt(max(0.05, 1.0 - dot(slope, slope))));
 #ifdef CUTOUT
     if ((i.style >> 25 & 1u) != 0u) n = normalize(vec3(0.0, 1.0, 0.0) + 0.25 * n);   // plants are lit like the ground they stand on
@@ -87,7 +90,7 @@ void main() {
 #ifdef MODEL
     c.rgb = mix(c.rgb, oGlow.rgb, oGlow.w);
 #endif
-    oColour = vec4(sqrt(c.rgb), i.shade * mix(0.35, 1.0, bump.b));
+    oColour = vec4(sqrt(c.rgb), i.shade * mix(0.35, 1.0, mix(1.0, bump.b, relief)));
     oNormal = vec4(octEncode(fine), octEncode(n));
     oMaterial = s;
 #ifdef MODEL

@@ -171,11 +171,11 @@ bool Textures::load() {
         t.makeArray(format, kSize, kSize, int(count), kLevels, filter, GL_REPEAT);
         for (int l = 0; l < kLevels; ++l) glTextureSubImage3D(t.id(), l, 0, 0, 0, kSize >> l, kSize >> l, GLsizei(count), GL_RGBA, GL_UNSIGNED_BYTE, levels[l].data());
         glTextureParameteri(t.id(), GL_TEXTURE_MIN_FILTER, minFilter);
-        if (minFilter != GL_NEAREST_MIPMAP_NEAREST) glTextureParameterf(t.id(), GL_TEXTURE_MAX_ANISOTROPY, 8.f);
+        glTextureParameterf(t.id(), GL_TEXTURE_MAX_ANISOTROPY, 16.f);
     };
-    // texels stay nearest, as asked; only the choice between mip levels blends, with anisotropy, so the distance stops crawling
-    upload(colourArray_, GL_SRGB8_ALPHA8, colours, GL_NEAREST, GL_NEAREST_MIPMAP_LINEAR);
-    upload(normalArray_, GL_RGBA8, normals, GL_NEAREST, GL_NEAREST_MIPMAP_LINEAR);
+    // texels stay nearest, as asked, at every level; anisotropy does the anti-crawling at grazing angles without blending texels into mush
+    upload(colourArray_, GL_SRGB8_ALPHA8, colours, GL_NEAREST, GL_NEAREST_MIPMAP_NEAREST);
+    upload(normalArray_, GL_RGBA8, normals, GL_NEAREST, GL_NEAREST_MIPMAP_NEAREST);
     upload(surfaceArray_, GL_RGBA8, surfaces, GL_NEAREST, GL_NEAREST_MIPMAP_NEAREST);   // contains codes, which must not be blended
     logf("%zu textures loaded, %d missing", count, missing.load());
     return missing == 0;
