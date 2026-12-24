@@ -37,8 +37,6 @@ bool writeFile(const fs::path& path, const uint8_t* data, size_t size) {
     return !ec;
 }
 
-std::string utf8(const fs::path& path) { const std::u8string s = path.u8string(); return {s.begin(), s.end()}; }
-
 fs::path executableDir() {
 #ifdef _WIN32
     wchar_t buf[MAX_PATH];

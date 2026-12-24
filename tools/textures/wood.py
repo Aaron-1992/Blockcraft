@@ -76,12 +76,12 @@ def bark(kind, tones, seed):
         lip = smooth(0.0, 0.16, r)
         n = fbm(12, 4, octaves=3, seed=seed + 1)
         return ramp(0.16 + 0.70 * (1 - r) * lip + 0.26 * n + 0.18 * lip, *tones), 1.2 * lip * (1 - 0.7 * r) + 0.25 * n
-    wx = X + 0.02 * noise(2, 3, seed=seed + 60)              # smooth: long fine streaks and a few scars
-    n = 0.55 * noise(6, 2, seed=seed, x=wx % 1) + 0.40 * noise(13, 3, seed=seed + 1, x=wx % 1) + 0.30 * noise(7, 9, seed=seed + 5)
-    c = cells(3, 5, seed=seed + 2, jitter=1.0)
-    scar = smooth(0.13, 0.03, np.abs(c.dy)) * smooth(0.50, 0.30, np.abs(c.dx)) * (c.value(seed + 3) > 0.55)
-    crack = 0.7 * furrows(3, seed + 3, 0.04, 0.1)
-    return ramp(0.52 + 0.40 * n - 0.36 * crack - 0.26 * scar + 0.05 * grain(seed), *tones), 0.5 * n - 0.4 * scar - 0.7 * crack
+    n = fbm(3, 4, octaves=4, seed=seed)                      # smooth
+    c = cells(6, 6, seed=seed + 1, jitter=1.0)
+    wart = smooth(0.24, 0.10, c.d1) * (c.value(seed + 2) > 0.68)
+    crack = 0.7 * furrows(2, seed + 3, 0.06, 0.1)
+    color = mix(ramp(0.52 + 0.42 * n - 0.28 * crack + 0.05 * grain(seed), *tones), rgb("8f9a78"), smooth(0.25, 0.5, noise(2, 3, seed=seed + 4)) * 0.35)
+    return color, 0.4 * n + 0.5 * wart - 0.5 * crack
 
 
 def timber(tones, seed, fx=2, fy=9, wobble=0.05, knots=0):
@@ -117,12 +117,11 @@ def rings(name, stripped):
         c = cells(11, seed=s, jitter=1.0)
         t, h = 0.45 + 0.4 * (c.value(s + 1) - 0.5) + 0.25 * smooth(0.25, 0.1, c.d1), 0.3 * c.value(s + 2)
     else:
-        years = d * 0.50 + 0.22 * np.sin(d * 1.1 + s % 5) + 0.10 * noise(3, seed=s + 2)    # good years and poor ones
-        late = smooth(0.45, 0.95, years % 1) * smooth(1.0, 0.97, years % 1)                  # the dark wood of autumn
-        t = 0.40 + 0.045 * d - 0.26 * late + 0.12 * noise(9, seed=s + 3) + 0.10 * noise(5, seed=s + 4)    # the heart is darker
-        h = -0.18 * late
+        ring = np.sin(d * 2.7 + 0.8 * noise(3, seed=s + 2))
+        t = 0.55 + 0.26 * ring + 0.10 * noise(9, seed=s + 3) - 0.20 * smooth(2.0, 0.4, d)
+        h = 0.18 * ring
     a = np.arctan2(cy, cx)
-    split = smooth(0.09, 0.0, np.abs(np.sin(a * 0.5 + s % 7))) * smooth(0.6, 1.4, d) * smooth(6.2, 4.0, d)
+    split = smooth(0.10, 0.0, np.abs(np.sin(a * 1.5 + s % 7))) * smooth(1.0, 3.0, d) * smooth(6.4, 4.4, d)
     color, h = ramp(t - 0.35 * split, *inner), h - 0.6 * split
     gloss = np.full((S, S), 0.2)
     if not stripped:

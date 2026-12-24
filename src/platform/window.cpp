@@ -4,6 +4,14 @@
 
 #include "core/log.h"
 
+#ifdef _WIN32
+// Laptops with two graphics chips: ask the drivers for the fast one.
+extern "C" {
+__declspec(dllexport) unsigned long NvOptimusEnablement = 1;
+__declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
+}
+#endif
+
 namespace bc {
 
 Window& Window::of(GLFWwindow* w) { return *static_cast<Window*>(glfwGetWindowUserPointer(w)); }

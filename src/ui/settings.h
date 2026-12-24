@@ -7,12 +7,12 @@
 
 namespace bc {
 
-enum class Action : uint8_t { Forward, Back, Left, Right, Jump, Sneak, Sprint, Inventory, Drop, Pick, Camera, HideHud, Debug, Screenshot, Zoom, GameMode, DebugView, Count };
+enum class Action : uint8_t { Forward, Back, Left, Right, Jump, Sneak, Sprint, Inventory, Drop, Pick, Camera, HideHud, Debug, Screenshot, Count };
 struct ActionInfo { const char* name; const char* label; int key; };
 extern const ActionInfo kActions[size_t(Action::Count)];
 
 struct Settings {
-    static constexpr const char* kPresets[6] = {"Low", "Medium", "High", "Ultra", "Insane", "Custom"};
+    static constexpr const char* kPresets[5] = {"Low", "Medium", "High", "Ultra", "Custom"};
 
     GraphicsOptions graphics;
     int preset = 2;                 // index in kPresets
@@ -23,7 +23,6 @@ struct Settings {
 
     Settings();
     bool load();                    // false when there is no file yet
-    void read(std::string_view lines);   // name=value, one per line; settings that are not named stay as they are
     void save() const;
     void applyPreset(int p);
     static int guessPreset(const std::string& gpu);

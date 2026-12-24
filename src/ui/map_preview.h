@@ -29,11 +29,10 @@ public:
     const std::string& facts() const { return facts_; }
 
 private:
-    struct Picture { std::vector<uint8_t> rgb; double x0, z0; int step; bool planet = false; };
+    struct Picture { std::vector<uint8_t> rgb; double x0, z0; int step; };
     static constexpr int kPixels = 512;
 
     void paint();
-    void paintPlanet();
     uint32_t seed_ = 0;
     bool wanted_ = false;
     double since_ = 0;                             // when the seed last changed: typing should not start ten planets

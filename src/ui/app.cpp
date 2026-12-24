@@ -4,7 +4,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <sstream>
 #include <ctime>
 #include <thread>
 
@@ -29,11 +28,9 @@ App::App(const StartOptions& o) : start_(o) {
     config.vsync = settings_.vsync;
     config.headless = o.headless;
     window_ = std::make_unique<Window>(config);
-    if (!window_->ok() || !gl::init(o.verbose)) {
-        problem_ = "Blockcraft needs a graphics card and a driver with OpenGL 4.5.\n\nA newer driver from the maker of the card may help.";
-        return;
-    }
+    if (!window_->ok() || !gl::init(o.verbose)) return;
     gpu_ = reinterpret_cast<const char*>(glGetString(GL_RENDERER));
+    logf("Blockcraft %s on %s", kVersionName, gpu_.c_str());
     if (!known) settings_.applyPreset(Settings::guessPreset(gpu_));
     jobs_ = std::make_unique<JobSystem>();
     audio_ = std::make_unique<Audio>(*jobs_, gl::assets(), o.headless);
@@ -51,7 +48,7 @@ App::App(const StartOptions& o) : start_(o) {
         }
     }
     applySettings();
-    if (gl::brokenShaders()) problem_ = "The graphics driver does not accept a part of the picture.\n\nWhat it says is written in " + utf8(userDataDir() / "log.txt");
+    ok_ = true;
 }
 
 App::~App() {
@@ -78,13 +75,13 @@ int App::run() {
         window_->poll();
         const double now = Window::time();
         float dt = float(std::clamp(now - last, 0.0, 0.25));
-        frames_.push_back(float(now - last));
-        if (frames_.size() > 120) frames_.pop_front();
         last = now;
         if (script) {
             if (!script->step(*this)) break;
             if (script->frameTime() > 0) dt = script->frameTime();
         }
+        frames_.push_back(float(Window::time() - now) + dt);
+        if (frames_.size() > 120) frames_.pop_front();
         frame(dt);
         window_->present();
     }
@@ -131,37 +128,28 @@ void App::frame(float dt) {
             case Menus::Wish::Resume: over_ = Over::None; break;
             case Menus::Wish::Leave: leave(); menus_->show(Menus::Page::Title); break;
             case Menus::Wish::Quit: window_->close(); break;
-            case Menus::Wish::Respawn:
-                session_->respawn();
-                over_ = Over::None;
-                if (!session_->loaded()) { loading_ = std::make_unique<Loading>(Loading{session_->info, nullptr}); place_ = Place::Loading; }   // home is far away
-                break;
+            case Menus::Wish::Respawn: session_->respawn(); over_ = Over::None; break;
             case Menus::Wish::Changed: applySettings(); break;
             case Menus::Wish::None: break;
         }
     }
-    if (window_->input.hit(settings_.keys[size_t(Action::Screenshot)]) && !menus_->capturing() && !ui_->typing()) {
+    if (window_->input.hit(settings_.keys[size_t(Action::Screenshot)]) && !menus_->capturing() && !container_.typing()) {
         char name[64];
         std::snprintf(name, sizeof name, "%lld_%d.png", static_cast<long long>(std::time(nullptr)), ++shotNumber_);
         const auto folder = userDataDir() / "screenshots";
         std::error_code ec;
         std::filesystem::create_directories(folder, ec);
-        if (savePicture(folder / name) && session_) session_->say("Saved to " + utf8(folder / name));
+        if (savePicture((folder / name).string()) && session_) session_->say("Saved to " + (folder / name).string());
     }
     ui_->end();
     painter_->end(renderer_->stream());
     renderer_->endFrame();
-    if (const std::string file = std::exchange(wantedPicture_, {}); !file.empty()) {
-        const bool good = savePicture(file);
-        std::printf("%s%s\n", good ? "" : "Cannot write ", file.c_str());
-    }
 }
 
 // --- entering and leaving a world ------------------------------------------------------------------------------------
 
 void App::enter(const WorldInfo& w, std::shared_ptr<const Atlas> known, std::unique_ptr<PlanetTask> running) {
     leave();
-    ui_->stopTyping();
     loading_ = std::make_unique<Loading>();
     loading_->info = w;
     place_ = Place::Loading;
@@ -184,7 +172,7 @@ void App::enter(const WorldInfo& w, std::shared_ptr<const Atlas> known, std::uni
 }
 
 void App::leave() {
-    if (loading_ && loading_->planet && loading_->planet->atlas.valid()) { loading_->planet->progress.cancel = true; loading_->planet->atlas.wait(); }
+    if (loading_ && loading_->planet->atlas.valid()) { loading_->planet->progress.cancel = true; loading_->planet->atlas.wait(); }
     loading_.reset();
     if (session_) {
         container_.close(*session_);
@@ -215,8 +203,7 @@ void App::loading(float dt) {
     } else {
         l.waited += dt;
         const bool ground = session_->loaded();
-        const float land = session_->world.progress(session_->player.eye(), std::min(settings_.graphics.nearChunks, 5));
-        prepared_ = land * renderer_->prepare(sceneFor(0), window_->width, window_->height);   // the renderer only knows of land that is there
+        prepared_ = renderer_->prepare(sceneFor(0), window_->width, window_->height);
         done = 0.7f + 0.3f * prepared_;
         stage = "Building the land around you";
         if (ground && (prepared_ > 0.97f || (prepared_ > 0.6f && l.waited > 12.f))) {
@@ -249,12 +236,11 @@ void App::loading(float dt) {
 
 Controls App::controls(float dt) {
     Controls c;
-    if (commandOpen_) return c;
     const Input& in = window_->input;
     auto down = [&](Action a) { return in.down(settings_.keys[size_t(a)]); };
     auto hit = [&](Action a) { return in.hit(settings_.keys[size_t(a)]); };
     c.move = {float(down(Action::Right)) - float(down(Action::Left)), float(down(Action::Forward)) - float(down(Action::Back))};
-    const float speed = 0.0022f * settings_.sensitivity * (fov_ / 70.f) * (1.f - 0.65f * zoomT_);
+    const float speed = 0.0022f * settings_.sensitivity * (fov_ / 70.f);
     c.look = {in.mouseMove.x * speed, in.mouseMove.y * speed * (settings_.invertY ? 1.f : -1.f)};
     c.jump = down(Action::Jump);
     c.jumped = hit(Action::Jump);
@@ -289,9 +275,6 @@ Scene App::sceneFor(float dt) {
     v.eye = me.eye();
     float wanted = settings_.fov * (me.sprinting ? 1.07f : 1.f) * (me.hand().item && itemInfo(me.hand().item).kind == ItemKind::Bow ? 1.f - 0.18f * me.pull : 1.f);
     if (me.flying && me.sprinting) wanted *= 1.05f;
-    const float zoomTarget = window_->input.down(settings_.keys[size_t(Action::Zoom)]) && camera_ == 0 && !commandOpen_ && !me.dead() ? 1.f : 0.f;
-    zoomT_ += (zoomTarget - zoomT_) * (dt > 0 ? 1.f - std::exp(-dt * 10.f) : 1.f);
-    wanted *= std::pow(0.40f, zoomT_);
     fov_ += (wanted - fov_) * (dt > 0 ? 1.f - std::exp(-dt * 9.f) : 1.f);
     if (settings_.bobbing && camera_ == 0) {
         const float beat = me.walked * 1.55f;
@@ -337,7 +320,6 @@ Scene App::sceneFor(float dt) {
         v.handLight = {c.x, c.y, c.z, 5.f + 8.f * std::max({c.x, c.y, c.z})};
     }
     v.outline = !hideHud_ && !me.dead();
-    v.debug = settings_.graphics.debugView;
     const Vec2 move = window_->input.mouseMove;
     if (dt > 0) for (int k = 0; k < 2; ++k) sway_[k] += (std::clamp((k ? move.y : -move.x) * 0.0006f, -0.035f, 0.035f) - sway_[k]) * (1.f - std::exp(-dt * 10.f));
     v.hands = {.visible = camera_ == 0 && !me.dead() && !hideHud_, .swing = me.swing, .equip = me.equip, .pull = me.pull, .walked = me.walked, .bob = settings_.bobbing ? me.bob : 0.f, .sway = {sway_[0], sway_[1]}, .item = me.hand().empty() ? ItemId(0) : me.hand().item};
@@ -354,32 +336,13 @@ void App::play(float dt) {
     Session& s = *session_;
     Input& in = window_->input;
     auto hit = [&](Action a) { return in.hit(settings_.keys[size_t(a)]); };
-    if (commandOpen_) {
-        for (const char32_t ch : in.text) if (ch >= 32 && ch < 127) command_ += char(ch);
-        in.text.clear();
-        for (const int k : in.typedKeys) if (k == GLFW_KEY_BACKSPACE && !command_.empty()) command_.pop_back();
-        if (in.hit(GLFW_KEY_ESCAPE)) { commandOpen_ = false; in.consume(GLFW_KEY_ESCAPE); }
-        else if (in.hit(GLFW_KEY_ENTER) || in.hit(GLFW_KEY_KP_ENTER)) { runCommand(command_); commandOpen_ = false; }
-    }
     if (over_ == Over::None) {
-        if (in.hit(GLFW_KEY_ESCAPE) || (!window_->focused() && start_.script.empty())) { openOver(Over::Pause); in.consume(GLFW_KEY_ESCAPE); }
+        if (in.hit(GLFW_KEY_ESCAPE) || (!window_->focused() && !start_.headless)) { openOver(Over::Pause); in.consume(GLFW_KEY_ESCAPE); }
         else if (hit(Action::Inventory)) { container_.open(s, ContainerScreen::Kind::Inventory); over_ = Over::Container; in.consume(settings_.keys[size_t(Action::Inventory)]); }
         if (hit(Action::Camera)) camera_ = (camera_ + 1) % 3;
         if (hit(Action::HideHud)) hideHud_ = !hideHud_;
         if (hit(Action::Debug)) { showDetails_ = !showDetails_; renderer_->timer.enabled = showDetails_; }
         if (in.hit(GLFW_KEY_F11)) { settings_.fullscreen = !settings_.fullscreen; settings_.save(); applySettings(); }
-        if (!commandOpen_ && in.hit(GLFW_KEY_SLASH)) { commandOpen_ = true; command_.clear(); in.consume(GLFW_KEY_SLASH); }
-        if (hit(Action::GameMode)) {
-            s.player.mode = s.player.creative() ? GameMode::Survival : GameMode::Creative;
-            s.player.flying = false;
-            s.say(std::string("Game mode: ") + (s.player.creative() ? "Creative" : "Survival"));
-        }
-        if (hit(Action::DebugView)) {
-            int& d = settings_.graphics.debugView;
-            d = d == 0 ? 1 : d == 1 ? 2 : d == 2 ? 4 : d == 4 ? 7 : 0;
-            settings_.save();
-            s.say(d == 0 ? "Debug views off" : d == 1 ? "Debug: hitboxes" : d == 2 ? "Debug: chunk borders" : d == 4 ? "Debug: wireframe" : "Debug: everything");
-        }
     }
     s.paused = over_ == Over::Pause;
     s.update(over_ == Over::None ? controls(dt) : Controls{}, dt);
@@ -402,16 +365,10 @@ void App::play(float dt) {
         const std::vector<std::string> lines = showDetails_ ? details() : std::vector<std::string>{};
         hud_.draw(*painter_, s, dt, camera_ == 0, showDetails_ ? &lines : nullptr);
     }
-    if (commandOpen_) {
-        Painter& p = *painter_;
-        const float H = float(window_->height) / settings_.scale;
-        p.box({14, H - 58, 520, 28}, 0x000000C8);
-        p.text({24, H - 52}, "/" + command_ + (std::fmod(Window::time(), 1.0) < 0.55 ? "_" : ""), 17);
-    }
     if (over_ == Over::Container) {
-        const bool typing = ui_->typing();
+        const bool typing = container_.typing();
         const bool leaveIt = in.hit(GLFW_KEY_ESCAPE) || (!typing && hit(Action::Inventory));
-        if (leaveIt || !container_.draw(*ui_, s)) { container_.close(s); ui_->stopTyping(); over_ = Over::None; in.consume(GLFW_KEY_ESCAPE); }
+        if (leaveIt || !container_.draw(*ui_, s)) { container_.close(s); over_ = Over::None; in.consume(GLFW_KEY_ESCAPE); }
     }
     tune(dt);
 }
@@ -434,52 +391,9 @@ void App::hear(const Scene& scene) {
     s.sounds.clear();
 }
 
-void App::runCommand(const std::string& line) {
-    Session& s = *session_;
-    std::istringstream words(line);
-    std::string cmd, a;
-    words >> cmd;
-    if (cmd == "gamemode") {
-        words >> a;
-        if (a == "creative" || a == "1") { s.player.mode = GameMode::Creative; s.say("Game mode: Creative"); }
-        else if (a == "survival" || a == "0") { s.player.mode = GameMode::Survival; s.player.flying = false; s.say("Game mode: Survival"); }
-        else s.say("Usage: /gamemode survival or creative");
-    } else if (cmd == "tp") {
-        double x, y, z;
-        if (words >> x >> y >> z) { s.player.place({x, y, z}); s.say("Teleported"); }
-        else s.say("Usage: /tp x y z");
-    } else if (cmd == "time") {
-        double t;
-        if (words >> t) { s.time = std::clamp(t, 0.0, 1.0); s.say("Time set"); }
-        else s.say("Usage: /time 0..1 (0.35 is morning)");
-    } else if (cmd == "weather") {
-        words >> a;
-        Weather& w = s.weather;
-        w.rainy = a != "clear";
-        w.stormy = a == "storm";
-        w.rain = w.overcast = w.wetness = w.rainy ? 1.f : 0.f;
-        w.left = 20000;
-        s.say("Weather: " + a);
-    } else if (cmd == "give") {
-        int n = 1;
-        words >> a >> n;
-        if (item(a)) { s.player.inventory.add(stackOf(a, std::clamp(n, 1, 64))); s.say("Gave " + a); }
-        else s.say("No item named " + a);
-    } else if (cmd == "fly") {
-        s.player.flying = !s.player.flying;
-        s.say(s.player.flying ? "Flying on" : "Flying off");
-    } else if (cmd == "seed") {
-        s.say("Seed " + std::to_string(s.info.seed));
-    } else if (cmd == "help") {
-        s.say("/gamemode /tp /time /weather /give /fly /seed");
-    } else if (!cmd.empty()) {
-        s.say("Unknown command - /help lists them");
-    }
-}
-
 // Goes down a step in quality when the picture stays slow, until the player chooses one.
 void App::tune(float dt) {
-    if (!settings_.tuning || !start_.script.empty() || over_ != Over::None || settings_.preset <= 0 || settings_.preset > 4) return;
+    if (!settings_.tuning || start_.headless || over_ != Over::None || settings_.preset <= 0 || settings_.preset > 3) return;
     fine_ += dt;
     if (fine_ < 8) return;   // the first seconds are busy with loading
     slow_ += dt > 1.f / 42.f ? dt : -dt * 1.5f;
@@ -508,15 +422,15 @@ void App::settle(float seconds) {
     }
 }
 
-bool App::savePicture(const std::filesystem::path& file) {
+bool App::savePicture(const std::string& file) {
     const int w = window_->width, h = window_->height;
     std::vector<uint8_t> px(size_t(w) * size_t(h) * 3);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glReadPixels(0, 0, w, h, GL_RGB, GL_UNSIGNED_BYTE, px.data());
+    glPixelStorei(GL_PACK_ALIGNMENT, 4);
     stbi_flip_vertically_on_write(1);
-    Bytes png;
-    stbi_write_png_to_func([](void* to, void* data, int size) { auto* p = static_cast<uint8_t*>(data); static_cast<Bytes*>(to)->insert(static_cast<Bytes*>(to)->end(), p, p + size); }, &png, w, h, 3, px.data(), w * 3);
-    return !png.empty() && writeFile(file, png);
+    return stbi_write_png(file.c_str(), w, h, 3, px.data(), w * 3) != 0;
 }
 
 std::vector<std::string> App::details() const {
@@ -541,7 +455,7 @@ std::vector<std::string> App::details() const {
     line("Creatures %zu, particles %zu, things %zu", s.creatures.all.size(), s.particles.list.size(), s.drops.size());
     line("%s", gpu_.c_str());
     std::string passes;
-    for (const auto& [n, mean] : renderer_->timer.results()) { std::snprintf(t, sizeof t, "%s %.1f  ", n.c_str(), double(mean.ms)); passes += t; }
+    for (const auto& [n, ms] : renderer_->timer.results()) { std::snprintf(t, sizeof t, "%s %.1f  ", n.c_str(), double(ms)); passes += t; }
     if (!passes.empty()) out.push_back(passes);
     return out;
 }

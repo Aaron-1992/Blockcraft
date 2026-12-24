@@ -18,7 +18,6 @@ public:
     const Terrain& terrain() const { return terrain_; }
     const Flora& flora() const { return flora_; }
     const Geology& geology() const { return geology_; }
-    uint32_t surfaceSeed() const { return seed_; }   // for groundCover()
 
 private:
     struct Work;

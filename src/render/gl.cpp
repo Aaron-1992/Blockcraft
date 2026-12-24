@@ -3,7 +3,6 @@
 
 #include <GLFW/glfw3.h>
 
-#include <atomic>
 #include <cstring>
 #include <fstream>
 #include <sstream>
@@ -15,17 +14,15 @@ namespace bc::gl {
 namespace fs = std::filesystem;
 
 bool init(bool verbose) {
-    const int version = gladLoadGL(glfwGetProcAddress);
-    if (!version) return false;
-    auto text = [](GLenum what) { const GLubyte* s = glGetString(what); return s ? reinterpret_cast<const char*>(s) : "?"; };
-    logf("OpenGL %s on %s, %s", text(GL_VERSION), text(GL_RENDERER), text(GL_VENDOR));
-    if (version < GLAD_MAKE_VERSION(4, 5)) return false;
-    glEnable(GL_DEBUG_OUTPUT);
-    if (verbose) glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
-    glDebugMessageCallback([](GLenum, GLenum type, GLuint, GLenum severity, GLsizei, const GLchar* message, const void*) {
-        static std::atomic<int> left{100};   // the same complaint may come with every frame
-        if (severity != GL_DEBUG_SEVERITY_NOTIFICATION && type != GL_DEBUG_TYPE_PERFORMANCE && type != GL_DEBUG_TYPE_OTHER && left-- > 0) logf("GL: %s", message);
-    }, nullptr);
+    if (!gladLoadGL(glfwGetProcAddress)) return false;
+    logf("OpenGL %s on %s", reinterpret_cast<const char*>(glGetString(GL_VERSION)), reinterpret_cast<const char*>(glGetString(GL_RENDERER)));
+    if (verbose) {
+        glEnable(GL_DEBUG_OUTPUT);
+        glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
+        glDebugMessageCallback([](GLenum, GLenum type, GLuint, GLenum severity, GLsizei, const GLchar* text, const void*) {
+            if (severity != GL_DEBUG_SEVERITY_NOTIFICATION && type != GL_DEBUG_TYPE_PERFORMANCE) logf("GL: %s", text);
+        }, nullptr);
+    }
     glClipControl(GL_LOWER_LEFT, GL_ZERO_TO_ONE);         // needed for reversed depth
     glDisable(GL_FRAMEBUFFER_SRGB);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
@@ -96,8 +93,6 @@ void Target::attach(const std::vector<const Texture*>& colours, const Texture* d
 
 namespace {
 
-int broken = 0;
-
 std::string readShader(const std::string& name, int depth = 0) {
     std::ifstream f(assets() / "shaders" / name);
     if (!f || depth > 8) { logf("Shader file missing: %s", name.c_str()); return {}; }
@@ -134,31 +129,21 @@ GLuint compile(GLenum type, const std::string& name, const std::vector<std::stri
 
 }  // namespace
 
-int brokenShaders() { return broken; }
-
 Shader::Shader(const std::string& vertex, const std::string& fragment, std::vector<std::string> defines) {
-    link(vertex + " + " + fragment, compile(GL_VERTEX_SHADER, vertex, defines), fragment.empty() ? 0 : compile(GL_FRAGMENT_SHADER, fragment, defines));
-}
-
-Shader Shader::compute(const std::string& file) {
-    Shader s;
-    s.link(file, compile(GL_COMPUTE_SHADER, file, {}), 0);
-    return s;
-}
-
-void Shader::link(const std::string& name, GLuint first, GLuint second) {
     id_ = glCreateProgram();
-    for (const GLuint s : {first, second}) if (s) glAttachShader(id_, s);
+    const GLuint vs = compile(GL_VERTEX_SHADER, vertex, defines), fsh = fragment.empty() ? 0 : compile(GL_FRAGMENT_SHADER, fragment, defines);
+    glAttachShader(id_, vs);
+    if (fsh) glAttachShader(id_, fsh);
     glLinkProgram(id_);
     GLint ok = 0;
     glGetProgramiv(id_, GL_LINK_STATUS, &ok);
     if (!ok) {
         char text[4096];
         glGetProgramInfoLog(id_, sizeof text, nullptr, text);
-        logf("%s: does not link:\n%s", name.c_str(), text);
-        ++broken;
+        logf("%s + %s do not link:\n%s", vertex.c_str(), fragment.c_str(), text);
     }
-    for (const GLuint s : {first, second}) if (s) glDeleteShader(s);
+    glDeleteShader(vs);
+    if (fsh) glDeleteShader(fsh);
 }
 
 GLint Shader::at(const char* name) const {
@@ -199,37 +184,21 @@ Stream::Slice Stream::take(size_t bytes, size_t align) {
 
 void Timer::begin(const char* name) {
     if (!enabled) return;
-    Query q{0, 0, name};
-    if (pool_.empty()) {
-        glCreateQueries(GL_TIME_ELAPSED, 1, &q.time);
-        glCreateQueries(GL_PRIMITIVES_GENERATED, 1, &q.triangles);
-    } else {
-        q.time = pool_.back().first;
-        q.triangles = pool_.back().second;
-        pool_.pop_back();
-    }
-    glBeginQuery(GL_TIME_ELAPSED, q.time);
-    glBeginQuery(GL_PRIMITIVES_GENERATED, q.triangles);
-    frames_[size_t(frame_)].push_back(q);
-    running_ = true;
+    GLuint q;
+    if (pool_.empty()) glCreateQueries(GL_TIME_ELAPSED, 1, &q);
+    else { q = pool_.back(); pool_.pop_back(); }
+    glBeginQuery(GL_TIME_ELAPSED, q);
+    frames_[size_t(frame_)].push_back({q, name});
 }
-void Timer::end() {
-    if (!running_) return;
-    glEndQuery(GL_TIME_ELAPSED);
-    glEndQuery(GL_PRIMITIVES_GENERATED);
-    running_ = false;
-}
+void Timer::end() { if (enabled) glEndQuery(GL_TIME_ELAPSED); }
 void Timer::nextFrame() {
     frame_ = (frame_ + 1) % 4;
     for (const Query& q : frames_[size_t(frame_)]) {
-        GLuint64 ns = 0, triangles = 0;
-        glGetQueryObjectui64v(q.time, GL_QUERY_RESULT, &ns);
-        glGetQueryObjectui64v(q.triangles, GL_QUERY_RESULT, &triangles);
-        Mean& m = results_[q.name];
-        m.count = std::min(m.count + 1, 30);
-        m.ms += (float(double(ns) * 1e-6) - m.ms) / float(m.count);
-        m.triangles += (float(triangles) - m.triangles) / float(m.count);
-        pool_.push_back({q.time, q.triangles});
+        GLuint64 ns = 0;
+        glGetQueryObjectui64v(q.id, GL_QUERY_RESULT, &ns);
+        float& v = ms_[q.name];
+        v += (float(double(ns) * 1e-6) - v) * 0.1f;
+        pool_.push_back(q.id);
     }
     frames_[size_t(frame_)].clear();
 }

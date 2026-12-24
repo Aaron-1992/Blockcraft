@@ -40,16 +40,6 @@ void MapPreview::paint() {
     });
 }
 
-// The opening view of a new world is the planet from space, not a tiling square: one round world, lit once.
-void MapPreview::paintPlanet() {
-    if (picture_.valid() || !terrain_) return;
-    picture_ = std::async(std::launch::async, [t = terrain_] {
-        std::vector<uint8_t> rgb(size_t(kPixels) * size_t(kPixels) * 4);
-        drawPlanet(*t, rgb, kPixels, kPixels);
-        return Picture{std::move(rgb), -1, -1, 0, true};
-    });
-}
-
 void MapPreview::draw(Ui& ui, Rect r) {
     std::erase_if(retired_, [](const auto& t) { return t->atlas.wait_for(std::chrono::seconds(0)) == std::future_status::ready; });
     if (wanted_ && !terrain_ && !task_ && Window::time() - since_ > 0.6) {
@@ -66,23 +56,18 @@ void MapPreview::draw(Ui& ui, Rect r) {
             float top = 0;
             for (int i = 0; i < Atlas::kSize * Atlas::kSize; i += 3) top = std::max(top, a->height(i));
             facts_ = "Highest mountain: " + std::to_string(int(top)) + " blocks above the sea";
-            paintPlanet();
+            paint();
         }
         task_.reset();
     }
     if (picture_.valid() && picture_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
         const Picture p = picture_.get();
-        if (p.planet) {
-            if (!texture_) texture_.make2D(GL_RGBA8, kPixels, kPixels, 1, GL_LINEAR);
-            glTextureSubImage2D(texture_.id(), 0, 0, 0, kPixels, kPixels, GL_RGBA, GL_UNSIGNED_BYTE, p.rgb.data());
-            shownStep_ = -1;
-            if (dragging_) paint();   // dragged or zoomed while it was being drawn: the flat map follows at once
-        } else {
-            if (!texture_) texture_.make2D(GL_RGB8, kPixels, kPixels, 1, GL_LINEAR);
-            glTextureSubImage2D(texture_.id(), 0, 0, 0, kPixels, kPixels, GL_RGB, GL_UNSIGNED_BYTE, p.rgb.data());
-            shownX_ = p.x0; shownZ_ = p.z0; shownStep_ = p.step;
-            if (shownX_ != x_ || shownZ_ != z_ || shownStep_ != step_) paint();   // moved on in the meantime
-        }
+        if (!texture_) texture_.make2D(GL_RGB8, kPixels, kPixels, 1, GL_LINEAR);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        glTextureSubImage2D(texture_.id(), 0, 0, 0, kPixels, kPixels, GL_RGB, GL_UNSIGNED_BYTE, p.rgb.data());
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        shownX_ = p.x0; shownZ_ = p.z0; shownStep_ = p.step;
+        if (shownX_ != x_ || shownZ_ != z_ || shownStep_ != step_) paint();   // moved on in the meantime
     }
 
     Painter& p = ui.paint;
@@ -93,13 +78,6 @@ void MapPreview::draw(Ui& ui, Rect r) {
         p.text({r.x + r.w * 0.5f, r.y + r.h * 0.42f}, task_ ? task_->progress.stage.load() : terrain_ ? "Drawing the map" : "A new planet", 17, theme::dim, Align::Centre, true);
         p.box({r.x + r.w * 0.2f, r.y + r.h * 0.52f, r.w * 0.6f, 10}, 0x000000A0);
         p.box({r.x + r.w * 0.2f, r.y + r.h * 0.52f, r.w * 0.6f * done, 10}, 0x7DB347FF);
-        return;
-    }
-    if (shownStep_ < 0) {   // the planet from space: drawn whole, until the player drags or zooms into the flat map
-        p.clip(r);
-        p.image(r, texture_, {0, 0, 1, 1});
-        p.unclip();
-        if (dragging_ || ui.input().scroll != 0) paint();
         return;
     }
     // the picture on the screen may still be of the last view: shift and scale it until the new one is there

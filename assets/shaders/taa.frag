@@ -46,15 +46,7 @@ void main() {
     vec4 p = uInvViewProj * vec4(uv * 2.0 - 1.0, max(nearest, 1e-6), 1.0);
     vec4 was = uPrevViewProj * vec4(p.xyz / p.w, 1.0), is = uSteadyViewProj * vec4(p.xyz / p.w, 1.0);
     vec2 moved = nearest > 0.4 ? vec2(0.0) : (is.xy / is.w - was.xy / was.w) * 0.5, old = vUv - moved;   // so near is only the player's hand
-    float keep = nearest > 0.0 && nearest <= 0.4 && movesByItself(texelFetch(tLight, at, 0)) ? min(uKeep, 0.25) : uKeep;
-    if (nearest > 0.4) keep = 0.0;   // the hand is drawn anew every frame; blending it with older frames smears the held item
-    if (nearest <= 1e-4) {
-        // Sky and clouds have no depth to reproject with: move the history by the turning of the camera only.
-        vec4 d1 = uInvViewProj * vec4(vUv * 2.0 - 1.0, 0.0, 1.0);
-        vec4 d0 = uPrevViewProj * vec4(normalize(d1.xyz / d1.w), 0.0);
-        if (d0.w > 0.0) old = d0.xy / d0.w * 0.5 + 0.5; else keep = 0.0;
-        keep *= 0.55;
-    }
+    float keep = nearest > 0.0 && nearest <= 0.4 && movesByItself(texelFetch(tLight, at, 0)) ? min(uKeep, 0.55) : uKeep;
     if (was.w <= 0.0 || any(lessThan(old, vec2(0.0))) || any(greaterThan(old, vec2(1.0)))) keep = 0.0;
     vec3 before = clamp(toYcc(squash(history(old))), lo, hi);
     keep *= 1.0 - 0.25 * clamp(length(moved * uScreen.xy) / 40.0, 0.0, 1.0);

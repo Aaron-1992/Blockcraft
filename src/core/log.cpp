@@ -2,9 +2,7 @@
 
 #include <chrono>
 #include <cstdarg>
-#include <cstdio>
 #include <mutex>
-#include <thread>
 
 namespace bc {
 namespace {
@@ -13,22 +11,10 @@ std::FILE* file = nullptr;
 const auto start = std::chrono::steady_clock::now();
 }  // namespace
 
-void openLog(const std::filesystem::path& path) {
-    {
-        std::lock_guard lock(mutex);
-        if (file) std::fclose(file);
-        std::error_code ec;
-        std::filesystem::create_directories(path.parent_path(), ec);
-        std::filesystem::path before = path;
-        before += ".old";
-        std::filesystem::rename(path, before, ec);
-#ifdef _WIN32
-        file = _wfopen(path.c_str(), L"w");
-#else
-        file = std::fopen(path.c_str(), "w");
-#endif
-    }
-    logf("Blockcraft %s, commit %s, %u processor threads", BC_VERSION, BC_COMMIT, std::thread::hardware_concurrency());
+void openLog(const char* path) {
+    std::lock_guard lock(mutex);
+    if (file) std::fclose(file);
+    file = std::fopen(path, "w");
 }
 
 void logf(const char* fmt, ...) {

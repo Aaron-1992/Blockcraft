@@ -29,7 +29,8 @@ struct Play {
         const IVec3 p = s.player.body.pos.floor();
         const IVec3 o{p.x - size / 2, 440, p.z - size / 2};
         for (int z = 0; z < size; ++z) for (int x = 0; x < size; ++x) for (int y = -2; y < height; ++y) s.world.setBlock(o + IVec3{x, y, z}, y < 0 ? B.rock[Granite] : B.air);
-        s.player.place({o.x + size / 2 + 0.5, double(o.y), o.z + size / 2 + 0.5});
+        s.player.body.pos = s.player.body.last = {o.x + size / 2 + 0.5, double(o.y), o.z + size / 2 + 0.5};
+        s.player.body.vel = {};
         s.creatures.all.clear();
         run(0.3f);
         return o;
@@ -118,32 +119,6 @@ TEST(diggingBuildingAndDrops) {
     CHECK(me.inventory.count(item("cobblestone")) + int(p.s.drops.size()) >= 1);
     CHECK(count(p.s.world, o + IVec3{0, -2, 0}, o + IVec3{15, 7, 15}, B.wood[Oak].planks) == 1);
     CHECK(me.inventory.slots[0].wear > 0);
-}
-
-TEST(doorsAndBedsAreOneThing) {
-    Play p;
-    const IVec3 o = p.room(16, 8);
-    World& w = p.s.world;
-    const BlockState door = B.wood[Oak].door, bed = B.bed[0], tall = B.lilac;
-    for (const bool other : {false, true}) {
-        w.setBlock(o + IVec3{4, 0, 4}, door);
-        w.setBlock(o + IVec3{4, 1, 4}, BlockState(door + 8));
-        w.setBlock(o + IVec3{7, 0, 4}, BlockState(bed + 1));            // lies towards the east
-        w.setBlock(o + IVec3{8, 0, 4}, BlockState(bed + 5));
-        w.setBlock(o + IVec3{4, 0, 8}, tall);
-        w.setBlock(o + IVec3{4, 1, 8}, BlockState(tall + 1));
-        p.run(0.2f);
-        CHECK(w.block(o + IVec3{4, 0, 4}) == door && w.block(o + IVec3{7, 0, 4}) == bed + 1 && w.block(o + IVec3{4, 0, 8}) == tall);
-        p.s.drops.clear();
-        p.s.rules.dig(o + IVec3{4, other, 4}, nullptr, true);
-        p.s.rules.dig(o + IVec3{7 + int(other), 0, 4}, nullptr, true);
-        p.s.rules.dig(o + IVec3{4, other, 8}, nullptr, true);
-        p.run(0.3f);
-        int things = 0;
-        for (const Drop& d : p.s.drops) things += d.stack.count;
-        CHECK(things == 3);
-        for (const IVec3 q : {IVec3{4, 0, 4}, IVec3{4, 1, 4}, IVec3{7, 0, 4}, IVec3{8, 0, 4}, IVec3{4, 0, 8}, IVec3{4, 1, 8}}) CHECK(w.block(o + q) == 0);
-    }
 }
 
 TEST(waterSpreadsAndDriesUp) {
@@ -241,17 +216,13 @@ TEST(worldComesBackFromDisk) {
         p.s.creatures.spawn(Creature::Cow, {o.x + 6.5, double(o.y), o.z + 3.5}, true);
         p.s.time = 0.77;
     }
-    {
-        Play p(info);
-        CHECK(p.s.info.seed == 7);
-        CHECK(p.s.world.block(mark) == B.chest);
-        CHECK(p.s.world.container(mark, 27)->slots[5].item == item("diamond") && p.s.world.container(mark, 27)->slots[5].count == 7);
-        CHECK(p.s.player.inventory.count(item("bread")) == 3);
-        CHECK(p.s.creatures.all.size() >= 1 && p.s.creatures.all[0].kind == Creature::Cow);
-        CHECK(std::fabs(p.s.time - 0.77) < 0.01);
-        CHECK(std::fabs(p.s.player.body.pos.y - 440) < 0.1);
-    }
-    std::error_code left;   // Windows refuses to delete what is still open, so this also checks that a closed world lets go of its files
-    std::filesystem::remove_all(folder, left);
-    CHECK(!left);
+    Play p(info);
+    CHECK(p.s.info.seed == 7);
+    CHECK(p.s.world.block(mark) == B.chest);
+    CHECK(p.s.world.container(mark, 27)->slots[5].item == item("diamond") && p.s.world.container(mark, 27)->slots[5].count == 7);
+    CHECK(p.s.player.inventory.count(item("bread")) == 3);
+    CHECK(p.s.creatures.all.size() >= 1 && p.s.creatures.all[0].kind == Creature::Cow);
+    CHECK(std::fabs(p.s.time - 0.77) < 0.01);
+    CHECK(std::fabs(p.s.player.body.pos.y - 440) < 0.1);
+    std::filesystem::remove_all(folder);
 }

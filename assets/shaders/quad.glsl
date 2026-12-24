@@ -47,12 +47,10 @@ Vertex unpackVertex() {
     v.position = vec3(dot(aRow0, vec4(v.local, 1.0)), dot(aRow1, vec4(v.local, 1.0)), dot(aRow2, vec4(v.local, 1.0)));
 #else
     v.position = vec3(aOrigin.xyz) + v.local - uCameraFract.xyz;
-    if ((v.style >> 27 & 1u) != 0u) v.position = mix(v.position, vec3(aOrigin.xyz) + (origin + 0.5 * (u + w)) / 16.0 - uCameraFract.xyz, smoothstep(60.0, 86.0, length(v.position)));   // twigs
     uint wave = v.style >> 23 & 3u;
     if (wave == 1u) v.position += windAt(worldOf(v.position), 0.035 * (1.0 + uWeather.x));
     if (wave == 2u) {
-        const bool hangs = (v.style >> 26 & 1u) != 0u && (v.style >> 25 & 1u) == 0u;   // a vine: fixed at the top, free at the loose end
-        float high = hangs ? 1.0 - at.y : at.y + float(v.style >> 26 & 1u);
+        float high = at.y + float(v.style >> 26 & 1u);
         if (high > 0.0) { vec3 d = windAt(worldOf(vec3(v.position.x, 0.0, v.position.z)), 0.07 * (1.0 + 1.5 * uWeather.x)); v.position.xz += d.xz * high; }
     }
 #endif

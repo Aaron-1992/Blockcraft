@@ -18,6 +18,7 @@ public:
     void open(Session& s, Kind kind, IVec3 at = {});
     void close(Session& s);                       // lets go of whatever lies about
     bool draw(Ui& ui, Session& s);                // false when there is nothing left to show, e.g. the chest is gone
+    bool typing() const { return typing_; }       // the search field has the keyboard
 
 private:
     enum class Role { Normal, Output, Armour, Fuel };
@@ -38,8 +39,9 @@ private:
     std::array<ItemStack, 9> grid_{};
     std::vector<Slot> slots_;
     std::string search_;
-    float listScroll_ = 0;
+    float scroll_ = 0, listScroll_ = 0;
     int tab_ = 0;
+    bool typing_ = false;
     int hovered_ = -1;
     // recipes that can be made now come first; sorted again when the inventory changes
     std::vector<const Recipe*> list_;

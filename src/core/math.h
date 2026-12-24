@@ -33,8 +33,8 @@ struct Vec3 {
     constexpr Vec3& operator+=(Vec3 o) { x += o.x; y += o.y; z += o.z; return *this; }
     constexpr Vec3& operator-=(Vec3 o) { x -= o.x; y -= o.y; z -= o.z; return *this; }
     constexpr Vec3& operator*=(float s) { x *= s; y *= s; z *= s; return *this; }
-    float& operator[](int i) { return i == 0 ? x : i == 1 ? y : z; }
-    float operator[](int i) const { return i == 0 ? x : i == 1 ? y : z; }
+    float& operator[](int i) { return (&x)[i]; }
+    float operator[](int i) const { return (&x)[i]; }
 };
 constexpr float dot(Vec3 a, Vec3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 constexpr Vec3 cross(Vec3 a, Vec3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
@@ -47,7 +47,6 @@ struct Vec4 {
     constexpr Vec4(float x, float y, float z, float w) : x(x), y(y), z(z), w(w) {}
     constexpr Vec4(Vec3 v, float w) : x(v.x), y(v.y), z(v.z), w(w) {}
     constexpr Vec3 xyz() const { return {x, y, z}; }
-    float& operator[](int i) { return i == 0 ? x : i == 1 ? y : i == 2 ? z : w; }
 };
 constexpr float dot(Vec4 a, Vec4 b) { return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w; }
 

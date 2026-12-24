@@ -2,7 +2,6 @@
 
 #include <algorithm>
 
-#include "core/files.h"
 #include "core/log.h"
 #include "game/recipes.h"
 #include "world/shapes.h"
@@ -43,7 +42,7 @@ Session::Session(WorldInfo i, std::shared_ptr<const Atlas> atlas, JobSystem& job
     }
     const IVec3 spawn = info.start ? *info.start : world.generator().terrain().findSpawn();
     player.home = spawn;
-    player.place({spawn.x + 0.5, double(spawn.y), spawn.z + 0.5});
+    player.body.pos = player.body.last = {spawn.x + 0.5, double(spawn.y), spawn.z + 0.5};
     player.yaw = 0.6f;
 }
 
@@ -127,12 +126,10 @@ void Session::ignite(IVec3 p, float fuse) {
     bombs.push_back(t);
     sound({.cue = Cue::Fuse, .pos = middleOf(p)});
 }
-void Session::fall(IVec3 p, BlockState s, Vec3 vel, bool drops) {
+void Session::fall(IVec3 p, BlockState s) {
     FallingBlock f;
     f.body = small({p.x + 0.5, double(p.y), p.z + 0.5}, 0.98f);
-    f.body.vel = vel;
     f.state = s;
-    f.drops = drops;
     falling.push_back(f);
 }
 
@@ -156,7 +153,8 @@ void Session::respawn() {
     player.pain = 0;
     player.flying = false;
     const IVec3 h = player.home;   // the bed, or where the world began
-    player.place({h.x + 0.5, double(h.y) + 0.6, h.z + 0.5});
+    player.body.pos = player.body.last = {h.x + 0.5, double(h.y) + 0.6, h.z + 0.5};
+    player.body.vel = {};
     settled_ = false;
 }
 
@@ -272,7 +270,7 @@ void Session::tickThings() {
         const IVec3 p = f.body.pos.floor();
         if (!f.body.grounded) return f.body.pos.y < -10 || f.age > 1200;
         const BlockState there = world.block(p);
-        if (!f.drops && (there == 0 || blockOf(there).replaceable)) world.setBlock(p, f.state);
+        if (there == 0 || blockOf(there).replaceable) world.setBlock(p, f.state);
         else drop({ItemRegistry::get().ofBlock(f.state), 1, 0}, f.body.middle());
         sound({.cue = Cue::Place, .pos = f.body.pos, .material = blockOf(f.state).sound});
         return true;
@@ -398,7 +396,7 @@ void Session::save(bool wait) {
     out.put(uint32_t(drops.size()));
     for (const Drop& d : drops) { putStack(out, d.stack); out.put(d.body.pos); out.put(int32_t(d.age)); }
     info.mode = player.mode;
-    if (!writeWorld(info, out.bytes)) { logf("The world could not be saved to %s", utf8(info.folder).c_str()); say("The world could not be saved. Is the disk full?"); }
+    if (!writeWorld(info, out.bytes)) { logf("The world could not be saved to %s", info.folder.string().c_str()); say("The world could not be saved. Is the disk full?"); }
     world.saveAll(wait);
 }
 

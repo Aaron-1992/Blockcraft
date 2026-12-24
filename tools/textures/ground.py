@@ -178,7 +178,7 @@ def soil_side(name, top, gloss=0.17, skin=0.35):
 @texture("grass_block_side")
 def grass_side(name):
     c, h, g, cover = soil_side(name, lambda t, s: ramp(t, "4d5444", "7f8674", "acb39e", "d3d9c4", "eceedb"))
-    return Material(c, h, g, porous=0.7, alpha=cover, layered=True)
+    return Material(c, h, g, porous=0.7, alpha=cover)
 
 
 @texture("grass_block_snow")
@@ -188,7 +188,7 @@ def grass_snow(name):
     line = (3.4 + 1.1 * noise(3, 1, seed=s, y=np.zeros_like(Y)) + 0.6 * noise(7, 1, seed=s + 1, y=np.zeros_like(Y)))
     cover = smooth(0.35, -0.35, Y * T - line)
     white = ramp(0.75 + 0.3 * fbm(5, octaves=3, seed=s + 2) - 0.22 * smooth(1.6, 0, line - Y * T), "bccfe2", "e3ecf6", "ffffff")
-    return Material(mix(c * 0.92, white, cover), mix(h, 1.6 * np.ones_like(h), cover), mix(g, 0.35, cover), porous=0.6, layered=True)
+    return Material(mix(c * 0.92, white, cover), mix(h, 1.6 * np.ones_like(h), cover), mix(g, 0.35, cover), porous=0.6)
 
 
 def litter(seed, tones, needles=130):
@@ -218,7 +218,7 @@ def podzol_top(name):
 @texture("podzol_side")
 def podzol_side(name):
     c, h, g, cover = soil_side(name, lambda t, s: ramp(t, "4b2f18", "6d4723", "8d6030", "a87b3e"), gloss=0.1)
-    return Material(c, h, g, porous=0.8, layered=True)
+    return Material(c, h, g, porous=0.8)
 
 
 @texture("mycelium_top")
@@ -236,7 +236,7 @@ def mycelium_top(name):
 @texture("mycelium_side")
 def mycelium_side(name):
     c, h, g, cover = soil_side(name, lambda t, s: ramp(t, "4a4250", "6b606e", "8d818d", "b0a5ad"), gloss=0.12)
-    return Material(c, h, g, porous=0.8, layered=True)
+    return Material(c, h, g, porous=0.8)
 
 
 @texture("moss")
@@ -279,7 +279,7 @@ def path_top(name):
 @texture("dirt_path_side")
 def path_side(name):
     c, h, g, cover = soil_side(name, lambda t, s: ramp(t, "7b5f3d", "9b7d57", "b89a70", "c9ac82"), gloss=0.1)
-    return Material(c, h, g, porous=0.8, layered=True)
+    return Material(c, h, g, porous=0.8)
 
 
 # --- liquids ----------------------------------------------------------------------------------------------------------

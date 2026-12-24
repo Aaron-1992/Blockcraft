@@ -75,6 +75,10 @@ hide("comb", ("7c0f12", "b01c1e", "d53a34", "f0685c"), skin=0.5)
 hide("wolf_fur", ("3f3e40", "62615f", "8b8882", "b9b4aa"), long=0.8)
 hide("wolf_belly", ("8a857a", "aaa598", "c9c4b6", "e6e2d6"), long=0.8)
 hide("trout_side", ("4a5a3c", "6f8258", "a3ad88", "dfe0cc"), gloss=0.7, skin=0.1)
+hide("ghoul_skin", ("3a4a3a", "566a52", "76896c", "98a888"), gloss=0.35, skin=0.35)
+hide("ghoul_shirt", ("2b2a35", "403f4f", "58576a", "717082"), long=1.2, skin=0)
+hide("ghoul_trousers", ("2a221b", "41362b", "5a4c3d", "73634f"), long=1.2, skin=0)
+hide("bone_white", ("8f8873", "b8b19a", "d9d3be", "efeada"), long=0.7, skin=0.1)
 hide("spider_shell", ("0f0d10", "211c22", "372f38", "55495a"), long=0.8, gloss=0.55, skin=0)
 hide("player_skin", ("a06a4c", "c08a68", "d9a684", "ebc0a0"), gloss=0.3, skin=0.45)
 hide("player_shirt", ("1f4a58", "2f6b7c", "45899a", "68a7b4"), long=0.9, skin=0.05)
@@ -137,7 +141,7 @@ def _(p):
     p.oval(1.0, 1.4, 0.6, 0.6, "f0e8c8", height=0.4, light=0), p.oval(1.0, 1.4, 0.34, 0.34, "15120e", height=0.5, light=0)
 
 
-
+@face("ghoul_face", "ghoul_skin")      # 8 x 8
 def _(p):
     p.poly([(-0.2, -0.2), (8.2, -0.2), (8.2, 1.4), (5.4, 2.0), (3.0, 1.3), (-0.2, 2.2)], "221f1c", height=0.6)
     for x in (2.0, 6.0):
@@ -148,7 +152,7 @@ def _(p):
         p.poly([(x, 6.2), (x + 0.6, 6.2), (x + 0.5, 6.9), (x + 0.1, 6.9)], "cfc6a2", height=0.4)
 
 
-
+@face("skull_face", "bone_white")      # 8 x 8
 def _(p):
     for x in (2.1, 5.9):
         p.oval(x, 3.7, 1.35, 1.2, "14110f", height=-0.8, light=0), p.oval(x, 3.8, 0.4, 0.4, "7fd8ff", height=-0.6, light=0, glow=0.8)
@@ -168,96 +172,11 @@ def _(p):
 
 @face("player_face", "player_skin")    # 8 x 8
 def _(p):
-    # fringe (convex pieces only: a band, teeth and sideburns), brows, big clear eyes, a nose with shadow, a mouth
-    hair = "46301c"
-    p.poly([(-0.2, -0.2), (8.2, -0.2), (8.2, 2.1), (-0.2, 2.1)], hair, height=0.8)
-    for x0, x1, depth in ((0.6, 2.0, 2.9), (2.6, 3.9, 2.5), (4.4, 5.7, 2.8), (6.3, 7.6, 2.4)):
-        p.poly([(x0, 1.8), (x1, 1.8), (x1 - 0.35, depth), (x0 + 0.35, depth)], hair, height=0.8)
-    p.poly([(-0.2, 1.8), (0.95, 1.8), (0.95, 3.7), (-0.2, 3.7)], hair, height=0.8)
-    p.poly([(7.05, 1.8), (8.2, 1.8), (8.2, 3.7), (7.05, 3.7)], hair, height=0.8)
-    p.line([(1.25, 3.35), (3.05, 3.1)], 0.42, 0.3, "38220f", height=0.4), p.line([(6.75, 3.35), (4.95, 3.1)], 0.42, 0.3, "38220f", height=0.4)
-    for x in (2.1, 5.9):
-        p.poly([(x - 1.0, 3.55), (x + 1.0, 3.55), (x + 1.0, 5.35), (x - 1.0, 5.35)], "f7f2e8", height=0.2, gloss=0.85)
-        p.poly([(x - 0.45, 3.75), (x + 0.45, 3.75), (x + 0.45, 5.15), (x - 0.45, 5.15)], "2e6b4f", height=0.3, gloss=0.95)
-        p.poly([(x - 0.25, 4.15), (x + 0.25, 4.15), (x + 0.25, 4.75), (x - 0.25, 4.75)], "140d0c", height=0.35, gloss=0.9)
-    p.oval(4.0, 5.5, 0.75, 0.55, "bd8763", height=0.85, light=0.15)
-    p.line([(3.6, 5.85), (4.4, 5.85)], 0.24, 0.2, "8a563e", height=0.5)
-    p.line([(2.9, 6.9), (5.1, 6.9)], 0.38, 0.34, "8a4f3d", height=0.3)
-    p.poly([(0.9, 5.4), (2.2, 5.4), (2.2, 6.2), (0.9, 6.2)], "d9a684", height=0.35), p.poly([(5.8, 5.4), (7.1, 5.4), (7.1, 6.2), (5.8, 6.2)], "d9a684", height=0.35)
-
-
-def armour(name, tones, gloss=0.5, seed=0):
-    """riveted plate steel: panels with dark seams, scratches and worn edges"""
-    NAMES.add(name)
-
-    def make(n):
-        s = seed_of(n) + seed
-        c = cells(4, seed=s, jitter=0.25)
-        panel = 0.82 + 0.36 * c.value(4)
-        edge = smooth(0.0, 0.10, c.edge)
-        f = fbm(6, octaves=3, seed=s + 2)
-        t = 0.5 + 0.3 * f + 0.06 * grain(s)
-        col = ramp(t, *tones) * panel[..., None] * (0.45 + 0.55 * edge)[..., None]
-        col *= (0.9 + 0.2 * noise(28, seed=s + 3))[..., None]
-        return Material(col, 0.35 * edge - 0.2, gloss, metal=1.0, metal_kind="iron", porous=0.25, skin=0)
-    TEXTURES[name] = make
-
-
-armour("robot_armour", ("3c4046", "565b63", "767c85", "9aa0a8"))
-armour("robot_frame", ("2b2e33", "3f434a", "585e66", "767d87"), gloss=0.4, seed=7)
-hide("robot_joint", ("1d1f23", "2e3238", "454b52", "5f666f"), gloss=0.55, skin=0)
-
-
-def _lamp(name, tone):
-    NAMES.add(name)
-    def make(n):
-        return Material(np.ones((S, S, 3)) * np.array([int(tone[i:i + 2], 16) for i in (0, 2, 4)]) / 255.0,
-                        np.full((S, S), 0.3), 0.3, glow=1.0, porous=0.1, skin=0)
-    TEXTURES[name] = make
-
-
-_lamp("robot_lamp", "ffb43a")
-_lamp("robot_eye_red", "ff4030")
-
-
-@face("walker_face", "robot_armour")      # 8 x 7
-def _(p):
-    p.poly([(-0.2, 1.2), (8.2, 1.2), (8.2, 4.2), (-0.2, 4.2)], "0c0d10", height=0.5, gloss=0.85)
-    for x in (2.2, 5.8):
-        p.oval(x, 2.7, 1.05, 0.62, "ffb43a", height=0.7, light=0, gloss=0.9, glow=0.95)
-    for x in (2.8, 3.8, 4.8):
-        p.line([(x, 5.2), (x, 6.8)], 0.38, 0.38, "14161a", height=0.2)
-    p.line([(1.4, 4.9), (6.6, 4.9)], 0.3, 0.3, "23262b", height=0.3)
-    for x, y in ((0.6, 0.6), (7.4, 0.6), (0.6, 6.4), (7.4, 6.4)):
-        p.oval(x, y, 0.3, 0.3, "a8aeb6", height=0.9, light=0)
-
-
-@face("shooter_face", "robot_frame")      # 7 x 7
-def _(p):
-    p.poly([(-0.2, 1.6), (7.2, 1.6), (7.2, 4.6), (-0.2, 4.6)], "0c0d10", height=0.5, gloss=0.85)
-    p.oval(3.5, 3.1, 1.5, 1.05, "ff4030", height=0.7, light=0, gloss=0.9, glow=0.95)
-    p.oval(3.5, 3.1, 0.55, 0.42, "ffd9c9", height=0.9, light=0, glow=1.0)
-    for x in (0.9, 6.1):
-        p.oval(x, 4.0, 0.5, 0.38, "ff9040", height=0.6, light=0, glow=0.8)
-    for x in (2.4, 3.5, 4.6):
-        p.line([(x, 5.4), (x, 6.6)], 0.34, 0.34, "14161a", height=0.2)
-
-
-@face("walker_chest", "robot_armour")     # 10 x 9 front plate
-def _(p):
-    p.oval(5.0, 3.4, 2.1, 2.1, "14161a", height=0.5, light=0)
-    p.oval(5.0, 3.4, 1.35, 1.35, "ffb43a", height=0.8, light=0, gloss=0.9, glow=0.95)
-    for y in (6.6, 7.6):
-        p.line([(1.6, y), (8.4, y)], 0.42, 0.42, "1c1f24", height=0.2)
-    for x, y in ((0.9, 0.9), (9.1, 0.9), (0.9, 8.1), (9.1, 8.1)):
-        p.oval(x, y, 0.34, 0.34, "a8aeb6", height=0.9, light=0)
-
-
-@face("shooter_chest", "robot_frame")     # 8 x 9 front plate
-def _(p):
-    for y in (2.0, 3.1, 4.2):
-        p.line([(1.2, y), (6.8, y)], 0.5, 0.5, "14161a", height=0.2)
-    p.oval(4.0, 6.8, 1.15, 0.8, "ff4030", height=0.7, light=0, glow=0.9)
+    p.poly([(-0.2, -0.2), (8.2, -0.2), (8.2, 2.0), (6.6, 2.4), (4.2, 1.7), (1.6, 2.5), (-0.2, 3.4)], "46301c", height=0.8)
+    for x in (2.0, 6.0):
+        p.poly([(x - 1, 3.6), (x + 1, 3.6), (x + 1, 4.7), (x - 1, 4.7)], "f3efe6", height=0.2, gloss=0.8)
+    p.poly([(2.1, 3.6), (3.0, 3.6), (3.0, 4.7), (2.1, 4.7)], "3a6e58", height=0.3, gloss=0.9), p.poly([(5.0, 3.6), (5.9, 3.6), (5.9, 4.7), (5.0, 4.7)], "3a6e58", height=0.3, gloss=0.9)
+    p.oval(4.0, 5.3, 0.7, 0.5, "c98f6c", height=0.7, light=0.2), p.line([(2.8, 6.7), (5.2, 6.7)], 0.32, 0.32, "9c5c4a", height=0.2)
 
 
 def wisp(n):

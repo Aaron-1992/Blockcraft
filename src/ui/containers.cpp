@@ -33,7 +33,7 @@ std::vector<std::string> describe(ItemId id, const ItemStack* stack) {
 void ContainerScreen::open(Session&, Kind kind, IVec3 at) {
     kind_ = kind;
     at_ = at;
-    listScroll_ = 0;
+    scroll_ = 0;
     listFor_ = 0;
     search_.clear();
     painted_.clear();
@@ -94,7 +94,7 @@ void ContainerScreen::handle(Ui& ui, Session& s) {
         const bool fits = cursor_.empty() || (t.role == Role::Normal) || (t.role == Role::Armour && held.armorSlot == t.armour) || (t.role == Role::Fuel && held.fuel > 0);
         if (cursor_.empty() && !i.empty()) ui.tooltip(describe(i.item, &i));
         for (int k = 0; k < Inventory::kHotbar; ++k)   // number keys swap with the hotbar
-            if (in.hit(GLFW_KEY_1 + k) && !ui.typing() && t.role != Role::Output) {
+            if (in.hit(GLFW_KEY_1 + k) && !typing_ && t.role != Role::Output) {
                 ItemStack& bar = s.player.inventory.slots[size_t(k)];
                 const Item& b = itemInfo(bar.item);
                 if (t.role == Role::Normal || bar.empty() || (t.role == Role::Armour && b.armorSlot == t.armour) || (t.role == Role::Fuel && b.fuel > 0)) std::swap(bar, i);
@@ -238,11 +238,9 @@ void ContainerScreen::catalogue(Ui& ui, Session&, Rect r) {
         return t;
     }();
     Painter& p = ui.paint;
-    float x = r.x, words = 0;
-    for (const auto& t : tabs) words += p.measure(t.second, 15);
-    const float rim = (r.w - words - 5.f * float(tabs.size() - 1)) / float(tabs.size());   // the row is as wide as the list below it
+    float x = r.x;
     for (int k = 0; k < int(tabs.size()); ++k) {
-        const float w = p.measure(tabs[size_t(k)].second, 15) + rim;
+        const float w = p.measure(tabs[size_t(k)].second, 15) + 22;
         const Rect b{x, r.y, w, 28};
         const bool on = tab_ == k;
         if (ui.button(b, tabs[size_t(k)].second, true, on)) { tab_ = k; listScroll_ = 0; }

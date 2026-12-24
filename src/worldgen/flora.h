@@ -21,11 +21,11 @@ public:
     std::vector<TreeSpot> trees(const Terrain::Area& area, int x0, int z0, int x1, int z1) const;
     // The tree of one cell; `precise` = false skips the slow checks, good enough for distant terrain.
     std::optional<TreeSpot> tree(const Terrain::Area& area, int cellX, int cellZ, bool precise = true) const;
-    std::optional<TreeSpot> islandTree(const Terrain::Area& area, int cellX, int cellZ) const;   // on a floating island
     BlockState plant(int x, int z, Biome biome) const;
 
 private:
     std::optional<TreeSpot> feature(const Terrain::Area& area, int cellX, int cellZ) const;
+    std::optional<TreeSpot> islandTree(const Terrain::Area& area, int cellX, int cellZ) const;
     TreeKind pick(const BiomeInfo& b, float r) const;
 
     const Terrain& t_;

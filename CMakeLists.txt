@@ -23,9 +23,6 @@ file(GLOB BC_CORE_SOURCES CONFIGURE_DEPENDS
 add_library(bc_core STATIC ${BC_CORE_SOURCES})
 target_include_directories(bc_core PUBLIC src third_party)
 target_compile_definitions(bc_core PUBLIC BC_VERSION="${PROJECT_VERSION}")
-execute_process(COMMAND git -C ${CMAKE_CURRENT_SOURCE_DIR} describe --always --dirty --match no-tag
-  OUTPUT_VARIABLE BC_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
-set_source_files_properties(src/core/log.cpp PROPERTIES COMPILE_DEFINITIONS BC_COMMIT="${BC_COMMIT}")
 target_link_libraries(bc_core PUBLIC Threads::Threads)
 
 if(MSVC)
@@ -49,11 +46,8 @@ add_executable(blockcraft src/main.cpp ${BC_GAME_SOURCES})
 target_link_libraries(blockcraft PRIVATE bc_core bc_miniaudio glfw)
 if(WIN32)
   set_target_properties(blockcraft PROPERTIES OUTPUT_NAME Blockcraft)
-  configure_file(cmake/windows/blockcraft.rc.in blockcraft.rc @ONLY)   # icon, version, UTF-8 and sharp text
-  enable_language(RC)
-  target_sources(blockcraft PRIVATE ${CMAKE_BINARY_DIR}/blockcraft.rc)
   if(NOT MSVC)
-    target_link_options(blockcraft PRIVATE -static -Wl,--subsystem,windows)   # no console window behind the game
+    target_link_options(blockcraft PRIVATE -mwindows -static)
   else()
     set_target_properties(blockcraft PROPERTIES WIN32_EXECUTABLE ON)
     target_link_options(blockcraft PRIVATE /ENTRY:mainCRTStartup)

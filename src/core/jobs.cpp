@@ -2,27 +2,7 @@
 
 #include <algorithm>
 
-#ifdef _WIN32
-#include <windows.h>
-#elif defined(__linux__)
-#include <sys/resource.h>
-#include <sys/syscall.h>
-#include <unistd.h>
-#endif
-
 namespace bc {
-namespace {
-
-// The thread that draws goes first when there are more threads than cores.
-void yieldToOthers() {
-#ifdef _WIN32
-    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
-#elif defined(__linux__)
-    setpriority(PRIO_PROCESS, id_t(syscall(SYS_gettid)), 5);
-#endif
-}
-
-}  // namespace
 
 JobSystem::JobSystem(int threads) {
     if (threads <= 0) threads = std::max(1, int(std::thread::hardware_concurrency()) - 1);
@@ -61,7 +41,6 @@ void JobSystem::waitIdle() {
 }
 
 void JobSystem::run() {
-    yieldToOthers();
     for (;;) {
         std::function<void()> fn;
         {

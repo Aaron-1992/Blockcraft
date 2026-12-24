@@ -193,14 +193,8 @@ void Generator::hollowOut(Work& w) const {
                         const float u = float(k) * (1.f / kLattice);
                         const int c = z * kChunk + i * kLattice + k;
                         if (layer[c] == 0 || layer[c] == B.bedrock) continue;
-                        if (caves_.open(w.cave[size_t(c)], {lerp(a.a, b.a, u), lerp(a.b, b.b, u), lerp(a.hall, b.hall, u)}, y)) {
-                            // Liquid pools on the floor of the Deep and follows it: a skin over the rock, never a slab
-                            // sliced at one height across a passage mouth. Upper caves stay dry.
-                            const Caves::Column& cc = w.cave[size_t(c)];
-                            const float poolTop = cc.deepRoof > cc.deepFloor ? std::min(float(Caves::kLiquidLevel), cc.deepFloor + 1.5f) : -1.f;
-                            const BlockState below = y > 0 ? w.v[size_t(at(i * kLattice + k, y - 1, z))] : B.bedrock;
-                            layer[c] = float(y) <= poolTop && below != 0 && below != B.air ? (cc.deep == CaveBiome::Magma ? B.lava : B.water) : B.air;
-                        }
+                        if (caves_.open(w.cave[size_t(c)], {lerp(a.a, b.a, u), lerp(a.b, b.b, u), lerp(a.hall, b.hall, u)}, y))
+                            layer[c] = y > Caves::kLiquidLevel ? B.air : w.cave[size_t(c)].deep == CaveBiome::Magma ? B.lava : B.water;
                     }
                 }
             }
@@ -316,22 +310,12 @@ void Generator::hangIslands(Work& w) const {
                 const int top = ifloor(c.islandTop), bottom = ifloor(c.islandBottom);
                 for (int y = bottom; y <= top; ++y) {
                     const int depth = top - y;
-                    const uint32_t h = hash3(w.x0 + x, y, w.z0 + z, seed_ + 7);
                     w.v[at(x, y, z)] = depth == 0 && c.islandWater < 0 ? B.grass : depth < 4 ? B.dirt : w.rock[i].rock(y);
-                    if (y == bottom && h % 173 == 0) w.v[at(x, y, z)] = B.crystal[h >> 8 & 3];   // now and then the root ends in crystal
-                    else if (y == bottom && h % 29 == 0) w.v[at(x, y, z)] = B.rock[Basalt];
                 }
                 for (int y = top + 1; y <= c.islandWater; ++y) w.v[at(x, y, z)] = B.water;
             }
-            if (c.fallTop >= 0) {
-                // A fall off the island's edge, thinning as it drops and giving out long before the ground: a solid
-                // pillar of water to the valley floor looked like a mistake glued to the island's underside.
-                const int lowest = std::max(w.ground[i] + 1, c.fallTop - 38);
-                for (int y = c.fallTop; y >= lowest && w.v[at(x, y, z)] == 0; --y) {
-                    if (y < c.fallTop - 20 && hash3(w.x0 + x, y, w.z0 + z, seed_ + 5) % 3 == 0) continue;
-                    w.v[at(x, y, z)] = BlockState(B.water + 8);
-                }
-            }
+            if (c.fallTop >= 0)
+                for (int y = c.fallTop; y > w.ground[i] && w.v[at(x, y, z)] == 0; --y) w.v[at(x, y, z)] = BlockState(B.water + 8);
         }
 }
 

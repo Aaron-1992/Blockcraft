@@ -20,7 +20,7 @@ std::string when(int64_t seconds) {
 }
 std::string number(float v, int digits = 0) { char t[32]; std::snprintf(t, sizeof t, "%.*f", digits, double(v)); return t; }
 
-constexpr const char* kSplashes[] = {"Rivers that reach the sea!", "Every world is a planet!", "Mind the walkers!", "The machines remember", "Something walks in the deep", "Now in C++!", "16 by 16 is plenty!", "Dig deeper!", "Real sheep noises!", "Trees fall over!", "Walk to that mountain!",
+constexpr const char* kSplashes[] = {"Rivers that reach the sea!", "Every world is a planet!", "Mind the ghouls!", "Now in C++!", "16 by 16 is plenty!", "Dig deeper!", "Real sheep noises!", "Trees fall over!", "Walk to that mountain!",
                                      "Eat your carrots!", "The Deep is waiting!", "Follow the wisps!", "Shiny copper!", "Do not dig straight down!", "Weather permitting!", "Look, floating islands!"};
 
 }  // namespace
@@ -61,7 +61,6 @@ Menus::Wish Menus::draw(Ui& ui, Settings& s, Input& input, const gl::Texture& pi
             p.image({0, 0, W, H}, picture, {(1 - w) * (0.5f + 0.45f * std::sin(time * 0.035f)), (1 - h) * (0.5f + 0.3f * std::cos(time * 0.028f)), w, h});
         } else p.gradient({0, 0, W, H}, 0x4C7FB0FF, 0x1A2A1CFF);
         if (page_ != Page::Title) p.box({0, 0, W, H}, 0x000000A8);
-        else p.gradient({0, 0, W, H * 0.45f}, 0x00000070, 0x00000000);
     }
     switch (page_) {
         case Page::Title: return title(ui, time);
@@ -168,7 +167,7 @@ Menus::Wish Menus::settings(Ui& ui, Settings& s, Input& input) {
     GraphicsOptions& g = s.graphics;
     if (tab_ == 0) {
         int preset = s.preset;
-        if (ui.choice(cell(), "Quality", preset, {Settings::kPresets, Settings::kPresets + 5 + (s.preset == 5)})) { s.applyPreset(preset % 5); s.tuning = false; changed = true; }
+        if (ui.choice(cell(), "Quality", preset, {Settings::kPresets, Settings::kPresets + 4 + (s.preset == 4)})) { s.applyPreset(preset % 4); s.tuning = false; changed = true; }
         float near = float(g.nearChunks * kChunk), far = float(g.farBlocks) / 1024.f, scale = g.renderScale * 100.f, fov = s.fov, gamma = g.gamma, detail = g.farDetail;
         if (ui.slider(cell(), "Render Distance", near, 96, 640, 32, number(near) + " blocks")) { g.nearChunks = int(near) / kChunk; custom = true; }
         if (ui.slider(cell(), "Distant Land", far, 0, 12, 1, far > 0 ? number(far * 1024.f) + " blocks" : "OFF")) { g.farBlocks = int(far) * 1024; custom = true; }
@@ -214,7 +213,7 @@ Menus::Wish Menus::settings(Ui& ui, Settings& s, Input& input) {
         changed |= ui.toggle(cell(), "View Bobbing", s.bobbing);
     }
     ui.endScroll();
-    if (custom) { s.preset = 5; s.tuning = false; changed = true; }
+    if (custom) { s.preset = 4; s.tuning = false; changed = true; }
     if (ui.button({W * 0.5f - 305, H - 58, 300, 42}, "Reset to Defaults")) {
         Settings fresh;
         fresh.applyPreset(Settings::guessPreset(gpu_));

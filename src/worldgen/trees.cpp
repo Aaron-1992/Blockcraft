@@ -124,34 +124,26 @@ void spruce(Grower& g, Vec3 b, bool tall) {
 
 void redwood(Grower& g, Vec3 b) {
     const auto& s = B.wood[Redwood];
-    const int h = g.rng.range(34, 54), x = int(b.x), y = int(b.y), z = int(b.z);
+    const int h = g.rng.range(38, 62), x = int(b.x), y = int(b.y), z = int(b.z);
     for (int dz = -2; dz <= 2; ++dz)
         for (int dx = -2; dx <= 2; ++dx) {
             const int d = dx * dx + dz * dz;
             if (d > 5) continue;
-            // a fluted foot, a plus above it, one log at the tip
-            const int reach = d == 0 ? h : d == 1 ? h * 3 / 5 : d == 2 ? h * 2 / 5 : g.rng.range(1, 4);
+            // 3 x 3 with rounded corners at the foot, a plus further up, one log at the tip
+            const int reach = d == 0 ? h : d == 1 ? h * 4 / 5 : d == 2 ? h / 2 : g.rng.range(1, 5);
             for (int i = -2; i < reach; ++i) g.c.wood(x + dx, y + 1 + i, z + dz, s.log);
         }
-    // Whorls of drooping branches with open air between them, not a solid cone of needles.
     const int bare = h * 2 / 5 + g.rng.range(-3, 4);
-    const float turn = g.rng.range(0.f, kTau);
-    for (int i = h; i > bare; i -= g.rng.range(3, 5)) {
-        const float down = float(h - i) / float(std::max(h - bare, 1));
-        const float r = 1.6f + 5.2f * std::pow(down, 0.75f);
-        const Vec3 c{float(x), float(y + i), float(z)};
-        const int limbs = 4 + g.rng.range(0, 2);
-        for (int k = 0; k < limbs; ++k) {
-            const float a = turn + float(i) * 0.7f + float(k) * kTau / float(limbs) + g.rng.range(-0.25f, 0.25f);
-            const Vec3 to = c + g.around(a, r * g.rng.range(0.62f, 0.85f), -r * 0.14f);
-            g.limb(c, to, s.log);
-            g.foliage(to + Vec3{0, 0.7f, 0}, r * 0.4f, 1.05f, r * 0.4f, s.leaves, 0.45f);
-        }
-        g.layer(x, y + i + 1, z, r * 0.66f, s.leaves, 0.5f);
-        g.layer(x, y + i, z, r * 0.8f, s.leaves, 0.55f);
+    for (int i = h + 1; i > bare; --i) {
+        const float down = float(h + 1 - i) / float(h + 1 - bare);
+        const float r = 1.1f + 3.6f * std::pow(down, 0.55f) - float((h - i) % 4) * 0.55f;
+        if (i % 4 == 0 && r > 3.6f)   // branches end well inside the needles
+            for (int k = 0; k < 4; ++k) {
+                const float a = float(i) * 1.3f + float(k) * kTau / 4.f;
+                g.limb({float(x), float(y + i), float(z)}, Vec3{float(x), float(y + i), float(z)} + g.around(a, r - 2.2f, 0.f), s.log);
+            }
+        g.layer(x, y + i, z, r, s.leaves, 0.4f);
     }
-    g.foliage({float(x), float(y + h + 1), float(z)}, 2.4f, 2.0f, 2.4f, s.leaves, 0.4f);
-    g.c.soft(x, y + h + 3, z, s.leaves);
 }
 
 void mahogany(Grower& g, Vec3 b) {

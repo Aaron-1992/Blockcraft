@@ -47,11 +47,7 @@ BoxList modelBoxes(BlockState s, int con) {
             l.add({7, 0, 7, 9, 16, 9});
             for (int d = 0; d < 4; ++d) if (con >> d & 1) l.add(turned({7, 0, 0, 9, 16, 7}, d));
             break;
-        case Shape::Door:
-            // Closed it fills the doorway; open it has swung on its hinge (the west post) flat against the wall beside it,
-            // so the painted face stays upright and the handle stays at the free edge.
-            l.add(m & 4 ? turned({0, 0, 0, 3, 16, 16}, m & 3) : turned({0, 0, 13, 16, 16, 16}, m & 3));
-            break;
+        case Shape::Door: l.add(turned({0, 0, 13, 16, 16, 16}, (m & 3) + (m & 4 ? 1 : 0))); break;
         case Shape::Trapdoor:
             if (m & 4) l.add(turned({0, 0, 13, 16, 16, 16}, m & 3));
             else l.add(m & 8 ? Box{0, 13, 0, 16, 16, 16} : Box{0, 0, 0, 16, 3, 16});

@@ -1,7 +1,5 @@
 // Draws maps of generated worlds without starting the game.
 //   worldmap planet  <seed> <out.png>                       the whole planet, one pixel per 32 blocks
-//   worldmap globe   <seed> <out.png> [size]                the planet seen from space
-//   worldmap probe   <seed>                                 columns whose water stands far above the land around them
 //   worldmap region  <seed> <out.png> <x> <z> <size> [step] blocks around a point, one pixel per `step` blocks
 //   worldmap spawn   <seed>                                 prints the start position
 //   worldmap census  <seed>                                 share of each biome over the land
@@ -46,30 +44,7 @@ int main(int argc, char** argv) {
     const std::string mode = argv[1];
     const auto seed = uint32_t(std::strtoul(argv[2], nullptr, 10));
     const Terrain t(planet(seed));
-    if (mode == "probe") {
-        int found = 0;
-        for (int z0 = 0; z0 < Atlas::kSpan && found < 12; z0 += 512)
-            for (int x0 = 0; x0 < Atlas::kSpan && found < 12; x0 += 512) {
-                const Terrain::Area area(t, x0, z0, x0 + 512, z0 + 512);
-                for (int z = z0; z < z0 + 512 && found < 12; z += 4)
-                    for (int x = x0; x < x0 + 512 && found < 12; x += 4) {
-                        const Column c = area.at(x, z);
-                        if (!c.wet() || c.lava || c.sea) continue;
-                        if (c.waterTop - c.ground() < 18) continue;
-                        const Column n = area.at(x + 24, z);
-                        if (n.waterTop >= 0 || n.ground() > c.waterTop - 24) continue;
-                        std::printf("tower at %d %d: height %.1f waterTop %d volcanic %.2f temp %.2f hum %.2f bank %.1f biome %s\n",
-                                    x, z, c.height, c.waterTop, c.volcanic, c.temperature, c.humidity, c.bank, biomeInfo(c.biome).name);
-                        ++found;
-                    }
-            }
-        std::printf(found ? "%d towers\n" : "no towers\n", found);
-    } else if (mode == "globe" && argc > 3) {
-        const int size = argc > 4 ? std::atoi(argv[4]) : 1024;
-        std::vector<uint8_t> img(size_t(size) * size_t(size) * 4);
-        drawPlanet(t, img, size, size);
-        stbi_write_png(argv[3], size, size, 4, img.data(), size * 4);
-    } else if (mode == "planet" && argc > 3) drawArea(t, argv[3], 0, 0, Atlas::kSpan / 32, 32);
+    if (mode == "planet" && argc > 3) drawArea(t, argv[3], 0, 0, Atlas::kSpan / 32, 32);
     else if (mode == "region" && argc > 6) {
         const int size = std::atoi(argv[6]), step = argc > 7 ? std::atoi(argv[7]) : 1;
         drawArea(t, argv[3], std::atoi(argv[4]) - size * step / 2, std::atoi(argv[5]) - size * step / 2, size, step);

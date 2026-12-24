@@ -57,9 +57,9 @@ void QuadArena::release(uint32_t offset, uint32_t quads) {
 // --- set-up ----------------------------------------------------------------------------------------------------------
 
 namespace {
+constexpr uint32_t kMaxPerDraw = gl::kQuadsPerDraw;
 constexpr size_t kTintWords = sizeof(Tints) / 4;
-constexpr float kTwigs = 88.f;        // blocks up to which the twigs around leaves are drawn; they shrink before that, see quad.glsl
-constexpr float kOpenLeaves = 64.f;   // blocks from which on canopies are solid; they close before that, see world.frag
+constexpr float kTwigs = 90.f;   // blocks up to which the twigs around leaves are drawn
 }  // namespace
 
 ChunkRenderer::ChunkRenderer(JobSystem& jobs) : jobs_(jobs) {
@@ -83,8 +83,7 @@ void ChunkRenderer::reset() {
     ++coverageVersion_;
     seen_.clear();
     near_.clear();
-    changes_.clear();
-    ++meshVersion_;
+    wanted_.clear();
 }
 
 void ChunkRenderer::release(uint32_t index) {
@@ -120,10 +119,7 @@ void ChunkRenderer::follow(World& world) {
         const World::Cell& c = cells[i];
         const bool here = c.stage == World::Stage::Lit;
         if (owned_[i] && (!here || !(owner_[i] == c.pos))) {
-            for (int s = 0; s < kSections; ++s) {
-                if (sections_[indexOf(i, s)].quads) noteChange({owner_[i].x * kChunk, s * kChunk, owner_[i].z * kChunk});
-                release(indexOf(i, s));
-            }
+            for (int s = 0; s < kSections; ++s) release(indexOf(i, s));
             owned_[i] = 0;
             covered_[i] = 0;
         }
@@ -276,10 +272,6 @@ void ChunkRenderer::receive(World& world, gl::Stream& stream) {
         }
         Section& s = sections_[index];
         s.start = d.mesh.start;
-        s.sunlit = d.mesh.sunlit;
-        s.low = d.mesh.low;
-        s.high = d.mesh.high;
-        noteChange({d.pos.x * kChunk, d.section * kChunk, d.pos.z * kChunk});
         s.built = true;
         s.busy = false;
     }
@@ -298,137 +290,87 @@ void ChunkRenderer::update(World& world, const View& view, gl::Stream& stream, b
 
 // --- drawing ---------------------------------------------------------------------------------------------------------
 
-template <class F>
-void ChunkRenderer::eachSide(const Section& s, size_t first, const bool* shows, size_t count, F&& add) {
-    auto empty = [&](size_t g) { return s.start[first + g] == s.start[first + g + 1]; };
-    for (size_t g = 0; g < count;) {
-        if (!shows[g] || empty(g)) { ++g; continue; }
-        const size_t from = g;
-        while (g < count && (shows[g] || empty(g))) ++g;
-        add(s.start[first + from], s.start[first + g]);
+void ChunkRenderer::submit(const std::vector<Draw>& draws, const View& view, gl::Stream& stream) {
+    if (draws.empty()) return;
+    const size_t bytes = draws.size() * (sizeof(gl::DrawCommand) + 16) + 512;
+    if (stream.left() < bytes) return;
+    const auto commands = stream.take(draws.size() * sizeof(gl::DrawCommand), 4), origins = stream.take(draws.size() * 16, 16);
+    auto* c = static_cast<gl::DrawCommand*>(commands.data);
+    auto* at = static_cast<int32_t*>(origins.data);
+    for (size_t i = 0; i < draws.size(); ++i) {
+        const Draw& d = draws[i];
+        c[i] = {d.quads * 6, 1, 0, int32_t(d.first * 4), uint32_t(i)};
+        const int32_t v[4] = {d.origin.x - view.block.x, d.origin.y - view.block.y, d.origin.z - view.block.z, int32_t(d.slot | uint32_t(shown_[d.slot]) << 16)};
+        std::memcpy(at + i * 4, v, 16);
+        stats.quads += d.quads;
     }
-}
-
-std::array<int32_t, 4> ChunkRenderer::placeOf(const Seen& e, const View& view) const {
-    const uint32_t slot = e.index / kSections;
-    return {e.origin.x - view.block.x, e.origin.y - view.block.y, e.origin.z - view.block.z, int32_t(slot | uint32_t(shown_[slot]) << 16)};
-}
-
-void ChunkRenderer::bind(GLuint places, size_t offset) const {
     arena_.bind();
     tints_.bind(GL_SHADER_STORAGE_BUFFER, 1);
     glBindVertexArray(layout_.id());
-    glVertexArrayVertexBuffer(layout_.id(), 0, places, GLintptr(offset), 16);
+    glVertexArrayVertexBuffer(layout_.id(), 0, stream.id(), GLintptr(origins.offset), 16);
+    glBindBuffer(GL_DRAW_INDIRECT_BUFFER, stream.id());
+    glMultiDrawElementsIndirect(GL_TRIANGLES, GL_UNSIGNED_INT, reinterpret_cast<const void*>(commands.offset), GLsizei(draws.size()), 0);
+    stats.drawn += int(draws.size());
 }
 
-void ChunkRenderer::collect(const View& view, Occlusion& list, gl::Stream& stream) {
-    struct Item { const Section* s; uint32_t box; uint8_t shown; bool open, twigs, shows[7]; };
-    static thread_local std::vector<Item> items;
-    items.clear();
-    places_.clear();
-    stats.quads = 0;
+void ChunkRenderer::draw(Pass pass, const View& view, gl::Stream& stream) {
+    draws_.clear();
+    if (pass == Pass::Solid) stats.quads = 0, stats.drawn = 0;
+    auto add = [&](const Section& s, const Seen& e, uint32_t from, uint32_t to) {
+        for (; from < to; from += kMaxPerDraw) draws_.push_back({s.offset + from, std::min(to - from, kMaxPerDraw), e.origin, e.index / kSections});
+    };
     for (const Seen& e : seen_) {
         const Section& s = sections_[e.index];
         const uint8_t shown = shown_[e.index / kSections];
-        if (!s.quads || !shown) continue;
-        const Vec3 r = view.relative(e.origin.x, e.origin.y, e.origin.z);
-        const Vec3 low = r + Vec3{float(s.low[0]), float(s.low[1]), float(s.low[2])}, high = r + Vec3{float(s.high[0]), float(s.high[1]), float(s.high[2])};
-        if (!view.sees(low, high)) continue;
-        const Vec3 gap{std::max({low.x, -high.x, 0.f}), std::max({low.y, -high.y, 0.f}), std::max({low.z, -high.z, 0.f})};
-        const float away = dot(gap, gap);
-        items.push_back({&s, list.box(e.index, low, high), shown, away < kOpenLeaves * kOpenLeaves, away < kTwigs * kTwigs, {high.x > 0, low.x < 0, high.y > 0, low.y < 0, high.z > 0, low.z < 0, true}});
-        places_.push_back(placeOf(e, view));
-    }
-    for (int p = 0; p < 5; ++p) {
-        const Pass pass = Pass(p);
-        ranges_[size_t(p)].first = list.size();
-        for (size_t k = 0; k < items.size(); ++k) {
-            const size_t i = pass == Pass::Blended ? items.size() - 1 - k : k;   // see-through things from the back to the front
-            const Item& t = items[i];
-            const Section& s = *t.s;
-            auto add = [&](uint32_t from, uint32_t to) { list.draw(t.box, s.offset + from, to - from, uint32_t(i), pass == Pass::Blended); stats.quads += to - from; };
-            if (pass == Pass::Solid || pass == Pass::Fading) { if ((pass == Pass::Solid) == (t.shown == 255)) eachSide(s, SectionMesh::SolidFirst, t.shows, 7, add); }
-            else if (pass == Pass::Canopy) { if (!t.open) eachSide(s, SectionMesh::LeavesFirst, t.shows, 6, add); }
-            else if (pass == Pass::Cutout) add(s.start[t.open ? SectionMesh::LeavesFirst : SectionMesh::Cutout], s.start[t.twigs ? SectionMesh::Blended : SectionMesh::Twigs]);
-            else add(s.start[SectionMesh::Blended], s.start[SectionMesh::kGroups]);
+        if (!s.quads || !shown || (pass == Pass::Solid && shown < 255) || (pass == Pass::Fading && shown == 255)) continue;
+        if (pass == Pass::Cutout) {
+            const Vec3 r = view.relative(e.origin.x + 16, e.origin.y + 16, e.origin.z + 16);
+            add(s, e, s.start[SectionMesh::Cutout], s.start[dot(r, r) < kTwigs * kTwigs ? SectionMesh::Blended : SectionMesh::Twigs]);
+            continue;
         }
-        ranges_[size_t(p)].count = list.size() - ranges_[size_t(p)].first;
+        if (pass == Pass::Blended) { add(s, e, s.start[SectionMesh::Blended], s.start[SectionMesh::Blended + 1]); continue; }
+        const Vec3 r = view.relative(e.origin.x, e.origin.y, e.origin.z);
+        const bool shows[7] = {r.x + 32 > 0, r.x < 0, r.y + 32 > 0, r.y < 0, r.z + 32 > 0, r.z < 0, true};
+        for (size_t g = 0; g < 7;) {   // neighbouring groups become one draw
+            if (!shows[g] || s.start[g] == s.start[g + 1]) { ++g; continue; }
+            const size_t from = g;
+            while (g < 7 && (shows[g] || s.start[g] == s.start[g + 1])) ++g;
+            add(s, e, s.start[from], s.start[g]);
+        }
     }
-    placesIn_ = stream.id();
-    placesAt_ = stream.write(places_.data(), places_.size());
-    if (placesAt_ == SIZE_MAX) ranges_ = {};
+    if (pass == Pass::Blended) std::reverse(draws_.begin(), draws_.end());   // far ones first
+    submit(draws_, view, stream);
 }
 
-void ChunkRenderer::draw(Pass pass, const Occlusion& list) const {
-    if (!ranges_[size_t(pass)].count) return;
-    bind(placesIn_, placesAt_);
-    list.submit(ranges_[size_t(pass)]);
-}
-
-// --- shadows ---------------------------------------------------------------------------------------------------------
-
-namespace {
-bool shadesSphere(IVec3 section, const View& view, Vec3 toLight, float radius) {
-    const Vec3 c = view.relative(section.x + 16, section.y + 16, section.z + 16);
-    const float along = dot(c, toLight), reach = radius + 27.8f;   // the ball around a section
-    const Vec3 across = c - toLight * along;
-    return along > -reach && dot(across, across) < reach * reach;
-}
-}  // namespace
-
-void ChunkRenderer::noteChange(IVec3 origin) {
-    changes_.push_back({++meshVersion_, origin});
-    if (changes_.size() > 512) changes_.pop_front();
-}
-
-bool ChunkRenderer::changedSince(uint32_t version, const View& view, Vec3 toLight, float radius) const {
-    if (version == meshVersion_) return false;
-    if (changes_.empty() || changes_.front().version > version + 1) return true;   // too long ago to tell
-    for (auto c = changes_.rbegin(); c != changes_.rend() && c->version > version; ++c) if (shadesSphere(c->origin, view, toLight, radius)) return true;
-    return false;
-}
-
-void ChunkRenderer::findCasters(Casters& out, const View& view, Vec3 toLight, float radius) const {
-    out.sections.clear();
-    out.next = 0;
-    out.quads = 0;
+void ChunkRenderer::drawShadow(Pass pass, const View& view, Vec3 toLight, float radius, gl::Stream& stream) {
+    draws_.clear();
+    const bool lit[7] = {toLight.x < 0, toLight.x > 0, toLight.y < 0, toLight.y > 0, toLight.z < 0, toLight.z > 0, true};
+    constexpr float kBall = 27.8f;   // around a section
     for (size_t slot = 0; slot < owned_.size(); ++slot) {
         if (!owned_[slot]) continue;
+        const Vec3 corner = view.relative(owner_[slot].x * kChunk + 16, 16, owner_[slot].z * kChunk + 16);
+        if (std::fabs(corner.x) > 900.f || std::fabs(corner.z) > 900.f) continue;
         for (int y = 0; y < kSections; ++y) {
             const Section& s = sections_[indexOf(slot, y)];
+            if (!s.quads) continue;
+            const Vec3 c = corner + Vec3{0, float(y * kChunk), 0};
+            const float along = dot(c, toLight);
+            const Vec3 across = c - toLight * along;
+            if (along < -radius - kBall || dot(across, across) > (radius + kBall) * (radius + kBall)) continue;
             const IVec3 origin{owner_[slot].x * kChunk, y * kChunk, owner_[slot].z * kChunk};
-            if (!s.quads || !s.sunlit || !shadesSphere(origin, view, toLight, radius)) continue;   // no ray of the sun gets past anything in a sealed cave
-            out.sections.push_back({origin, indexOf(slot, y)});
-            out.quads += s.quads;
+            if (pass == Pass::Cutout) {
+                if (const uint32_t n = s.start[radius < 60.f ? SectionMesh::Blended : SectionMesh::Twigs] - s.start[SectionMesh::Cutout]) draws_.push_back({s.offset + s.start[SectionMesh::Cutout], std::min(n, kMaxPerDraw), origin, uint32_t(slot)});
+                continue;
+            }
+            for (size_t g = 0; g < 7;) {
+                if (!lit[g] || s.start[g] == s.start[g + 1]) { ++g; continue; }
+                const size_t from = g;
+                while (g < 7 && (lit[g] || s.start[g] == s.start[g + 1])) ++g;
+                draws_.push_back({s.offset + s.start[from], std::min(s.start[g] - s.start[from], kMaxPerDraw), origin, uint32_t(slot)});
+            }
         }
     }
-    auto height = [&](const Seen& e) { return float(e.origin.x - view.block.x) * toLight.x + float(e.origin.y) * toLight.y + float(e.origin.z - view.block.z) * toLight.z; };
-    std::sort(out.sections.begin(), out.sections.end(), [&](const Seen& a, const Seen& b) { return height(a) > height(b); });   // what is on top hides the rest
-}
-
-void ChunkRenderer::drawShadow(Pass pass, Casters& casters, const View& view, Vec3 toLight, uint32_t atMost, gl::Stream& stream) {
-    casts_.clear();
-    places_.clear();
-    const bool x = toLight.x > 0, y = toLight.y > 0, z = toLight.z > 0, lit[13] = {!x, x, !y, y, !z, z, true, !x, x, !y, y, !z, z};
-    for (uint32_t quads = 0; !casters.done() && quads < atMost; ++casters.next) {
-        const Seen& e = casters.sections[casters.next];
-        const size_t slot = e.index / kSections;
-        const Section& s = sections_[e.index];
-        if (!owned_[slot] || !(owner_[slot] == ChunkPos{e.origin.x >> 5, e.origin.z >> 5}) || !s.quads) continue;   // gone in the meantime
-        auto add = [&](uint32_t from, uint32_t to) {
-            for (; from < to; from += gl::kQuadsPerDraw) casts_.push_back({std::min(to - from, gl::kQuadsPerDraw) * 6, 1, 0, int32_t((s.offset + from) * 4), uint32_t(places_.size())});
-        };
-        if (pass == Pass::Cutout) add(s.start[SectionMesh::LeavesFirst], s.start[SectionMesh::Blended]);
-        else eachSide(s, SectionMesh::SolidFirst, lit, pass == Pass::Canopy ? 13 : 7, add);
-        places_.push_back(placeOf(e, view));
-        quads += s.quads;
-    }
-    if (casts_.empty()) return;
-    const size_t commands = stream.write(casts_.data(), casts_.size()), at = stream.write(places_.data(), places_.size());
-    if (commands == SIZE_MAX || at == SIZE_MAX) return;
-    bind(stream.id(), at);
-    glBindBuffer(GL_DRAW_INDIRECT_BUFFER, stream.id());
-    glMultiDrawElementsIndirect(GL_TRIANGLES, GL_UNSIGNED_INT, reinterpret_cast<const void*>(commands), GLsizei(casts_.size()), 0);
+    submit(draws_, view, stream);
 }
 
 }  // namespace bc

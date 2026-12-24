@@ -4,7 +4,6 @@
 #include <fstream>
 #include <string>
 
-#include "core/files.h"
 #include "core/log.h"
 
 namespace bc {
@@ -143,7 +142,7 @@ struct ChunkStorage::Region {
         uint32_t magic = 0;
         file.read(reinterpret_cast<char*>(&magic), 4);
         file.read(reinterpret_cast<char*>(table.data()), sizeof table);
-        if (!file || magic != kMagic) { logf("Region file unreadable: %s", utf8(path).c_str()); table.fill({}); good = false; }
+        if (!file || magic != kMagic) { logf("Region file unreadable: %s", path.string().c_str()); table.fill({}); good = false; }
         used.assign(kTableSectors, true);
         for (const Entry& e : table) mark(e, true);
     }

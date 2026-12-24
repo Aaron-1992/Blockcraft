@@ -79,13 +79,11 @@ bool Textures::load() {
     std::vector<std::string> paths;
     for (const std::string& n : BlockRegistry::get().textureNames()) paths.push_back("blocks/" + n);
     for (int k = 0; k < 10; ++k) paths.push_back("blocks/destroy_" + std::to_string(k));   // cracks
-    paths.push_back("blocks/smoke");      // particles and rain wear real textures now
-    paths.push_back("blocks/raindrop");
     for (const char* folder : {"items", "creatures"}) {
         std::vector<std::string> names;
         std::error_code ec;
         for (const auto& e : fs::directory_iterator(root / folder, ec)) {
-            const std::string s = utf8(e.path().stem());
+            const std::string s = e.path().stem().string();
             if (e.path().extension() == ".png" && !s.ends_with("_n") && !s.ends_with("_s")) names.push_back(std::string(folder) + "/" + s);
         }
         std::sort(names.begin(), names.end());
@@ -167,17 +165,15 @@ bool Textures::load() {
         }
     });
 
-    auto upload = [&](gl::Texture& t, GLenum format, std::vector<uint8_t> (&levels)[kLevels], GLenum filter, GLenum minFilter) {
+    auto upload = [&](gl::Texture& t, GLenum format, std::vector<uint8_t> (&levels)[kLevels], GLenum filter) {
         t.makeArray(format, kSize, kSize, int(count), kLevels, filter, GL_REPEAT);
         for (int l = 0; l < kLevels; ++l) glTextureSubImage3D(t.id(), l, 0, 0, 0, kSize >> l, kSize >> l, GLsizei(count), GL_RGBA, GL_UNSIGNED_BYTE, levels[l].data());
-        glTextureParameteri(t.id(), GL_TEXTURE_MIN_FILTER, minFilter);
-        glTextureParameterf(t.id(), GL_TEXTURE_MAX_ANISOTROPY, 8.f);   // grazing views sample many texels per pixel: anisotropy is what stops the horizon crawling
+        if (filter == GL_LINEAR) glTextureParameterf(t.id(), GL_TEXTURE_MAX_ANISOTROPY, 4.f);
+        else glTextureParameteri(t.id(), GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
     };
-    // Colour texels stay nearest when magnified, as asked; the mip *choice* blends (a hard mip jump is the distance crawl), anisotropy does the rest.
-    upload(colourArray_, GL_SRGB8_ALPHA8, colours, GL_NEAREST, GL_NEAREST_MIPMAP_LINEAR);
-    // Normals are smooth: linear filtering everywhere, so relief shading has no texel steps and no outlines round texels.
-    upload(normalArray_, GL_RGBA8, normals, GL_LINEAR, GL_LINEAR_MIPMAP_LINEAR);
-    upload(surfaceArray_, GL_RGBA8, surfaces, GL_NEAREST, GL_NEAREST_MIPMAP_NEAREST);   // contains codes, which must not be blended
+    upload(colourArray_, GL_SRGB8_ALPHA8, colours, GL_LINEAR);   // material.glsl keeps the texels crisp
+    upload(normalArray_, GL_RGBA8, normals, GL_LINEAR);
+    upload(surfaceArray_, GL_RGBA8, surfaces, GL_NEAREST);       // contains codes, which must not be blended
     logf("%zu textures loaded, %d missing", count, missing.load());
     return missing == 0;
 }

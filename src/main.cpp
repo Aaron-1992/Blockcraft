@@ -1,15 +1,13 @@
 #include <cstdio>
+#include <cstring>
 #include <string>
 
-#include "core/files.h"
-#include "core/log.h"
-#include "platform/crash.h"
 #include "ui/app.h"
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
-// Laptops with two graphics chips: programs that export these get the fast one.
+// Laptops with two graphics chips give programs that export these the fast one.
 extern "C" {
 __declspec(dllexport) DWORD NvOptimusEnablement = 1;
 __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
@@ -30,12 +28,13 @@ int main(int argc, char** argv) {
             return a == "--help" ? 0 : 2;
         }
     }
-    const auto log = bc::userDataDir() / "log.txt";
-    bc::openLog(log);
-    bc::watchForCrashes(log);
     bc::App app(o);
-    if (!app.problem().empty()) {
-        bc::showError(app.problem());
+    if (!app.ok()) {
+        const char* text = "Blockcraft needs a graphics card and driver with OpenGL 4.5.";
+        std::fprintf(stderr, "%s\n", text);
+#ifdef _WIN32
+        MessageBoxA(nullptr, text, "Blockcraft", MB_ICONERROR);
+#endif
         return 1;
     }
     return app.run();

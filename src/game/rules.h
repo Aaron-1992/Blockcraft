@@ -1,8 +1,6 @@
 // How blocks behave: what may stand where, what falls, flows, grows, decays and blows up.
 #pragma once
-#include <optional>
 #include <queue>
-#include <unordered_map>
 #include <unordered_set>
 
 #include "core/random.h"
@@ -36,7 +34,6 @@ private:
     void react(IVec3 p);                                  // it or a neighbour of it has changed
     void flow(IVec3 p);
     bool harden(IVec3 p);                                 // lava that meets water
-    std::optional<IVec3> otherHalf(IVec3 p, BlockState s) const;   // of doors, beds and tall plants
     bool floodable(BlockState s) const;
     void flood(IVec3 p, BlockState liquid);
     int distanceToDrop(IVec3 p, int from, int depth, uint16_t kind) const;
@@ -48,7 +45,6 @@ private:
     Session& s_;
     std::priority_queue<Due> due_;
     std::unordered_set<IVec3, PosHash> waiting_[3];
-    std::unordered_map<IVec3, int, PosHash> leafTries_;   // leaves still held by a falling trunk get asked again
     Rng rng_{99};
 };
 

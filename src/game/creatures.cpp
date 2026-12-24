@@ -22,8 +22,8 @@ constexpr Species kSpecies[] = {
     {"hen", 0.45f, 0.75f, 0.9f, 2.4f, 4, 0, false, false, 1.6f, "raw_chicken*1 feather*2", "wheat_seeds"},
     {"wolf", 0.65f, 0.85f, 1.5f, 5.0f, 12, 4, false, false, 0.9f, "bone*1", "raw_mutton"},
     {"trout", 0.45f, 0.35f, 1.2f, 3.6f, 3, 0, false, true, 2.f, "raw_trout*1", "bread"},
-    {"walker", 0.6f, 1.95f, 1.1f, 3.3f, 20, 3, true, false, 0.55f, "raw_iron*2 copper_ingot*1", ""},
-    {"shooter", 0.6f, 1.9f, 1.2f, 3.0f, 18, 3, true, false, 1.1f, "raw_iron*1 copper_ingot*1 arrow*3", ""},
+    {"ghoul", 0.6f, 1.85f, 1.1f, 3.3f, 20, 3, true, false, 0.55f, "leather*1 bone*1 potato*1", ""},
+    {"skeleton", 0.6f, 1.85f, 1.2f, 3.0f, 18, 3, true, false, 1.1f, "bone*2 arrow*3", ""},
     {"spider", 1.2f, 0.75f, 1.6f, 4.2f, 14, 3, true, false, 1.3f, "string*2 gunpowder*1", ""},
     {"wisp", 0.4f, 0.4f, 1.0f, 2.8f, 6, 0, false, true, 2.2f, "citrine_shard*1 glow_berries*2", "glow_berries"},
 };
@@ -152,7 +152,7 @@ bool Creatures::offer(Session& s, uint32_t id, ItemStack& hand) {
         m->shorn = m->keep = true;
         s.drop(stackOf("white_wool", rng_.range(1, 3)), m->body.middle());
         s.sound({.cue = Cue::Snap, .pos = m->body.middle()});
-        if (!s.player.creative() && ++hand.wear >= i.durability) hand = {};
+        ++hand.wear;
         return true;
     }
     if (!likes(speciesOf(m->kind), hand.item) || (m->love > 0 && m->health >= speciesOf(m->kind).health)) return false;

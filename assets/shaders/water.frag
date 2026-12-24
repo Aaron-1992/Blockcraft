@@ -45,7 +45,7 @@ void main() {
     vec2 uv = gl_FragCoord.xy * uScreen.zw;
     if (dot(n, dir) > 0.0) n = -n;
     float seen = i.light.a * i.light.a;
-    vec3 lamp = lampLight(i.light.rgb, away, max(dot(n, -dir), 0.0));
+    vec3 lamp = i.light.rgb * i.light.rgb * (0.25 + 1.9 * i.light.rgb * i.light.rgb);
     float shaded = i.light.a > 0.01 ? shadowAt(p, n, gl_FragCoord.xy, 4, smoothstep(0.80, 0.97, i.light.a) * horizonShadow(p)) * cloudShadow(p + uCameraFract.xyz + vec3(uCamera.xyz & 65535), uLight.xyz) : 0.0;
     vec3 sun = uLightColour.rgb * uLight.w * shaded;
 
@@ -58,7 +58,6 @@ void main() {
         vec4 near = uTurn.w > 0.5 ? mirrorOnScreen(tScene, tDepth, p + n * 0.02, r, gl_FragCoord.xy, 14) : vec4(0.0);
         vec3 shine = mirror * mix(image, near.rgb, near.a) + specular(m, n, -dir, uLight.xyz) * sun;
         float cover = c.a;
-        if (cover < 0.99) shine *= 0.30;   // glass stays quiet glass: a faint sheen, not a mirror that shouts at every angle
         vec3 total = throughAir(light, dir, away, uv);
         oColour = vec4(total * cover + shine, min(1.0, cover + luma(mirror)));
         return;
@@ -114,6 +113,6 @@ void main() {
     colour = mix(colour, image, f);
     vec3 h = normalize(uLight.xyz - dir);
     float glint = pow(max(dot(fine, h), 0.0), mix(900.0, 260.0, clamp(away / 160.0, 0.0, 1.0)));
-    colour += sun * glint * f * 0.5;   // sun already carries the ~21 strength: 26x on top of it was a white sheet, 0.5x is a sparkle
+    colour += sun * glint * f * 26.0;
     oColour = vec4(throughAir(colour, dir, away, uv), 1.0);
 }

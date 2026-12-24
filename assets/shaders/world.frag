@@ -1,4 +1,3 @@
-// Everything made of blocks. CUTOUT: leaves with holes, plants; CANOPY: leaves far away, without holes; FADING: chunks that appear.
 #include "common.glsl"
 #include "material.glsl"
 
@@ -21,9 +20,26 @@ layout(location = 1) out vec4 oNormal;     // of the texture, of the surface (bo
 layout(location = 2) out vec4 oMaterial;   // smoothness, reflectance or metal, porosity or subsurface, glow
 layout(location = 3) out vec4 oLight;      // block light, sky light
 
-// No displacement: relief is shading only (below). A displaced sample cannot cross a block edge into the
-// neighbouring face - that face has a different texture frame - so every variant of it ended in a smeared
-// wall at the border. Flat to the geometric edge, the picture continues cleanly and the eye sees past it.
+#ifdef PARALLAX
+// Steps into the height map (alpha of the normal map) along the view ray; also hides the light where a groove is deep.
+void sink(inout Picture p, vec3 toEye, vec3 n) {
+    float away = length(i.position);
+    float fade = smoothstep(24.0, 10.0, away);
+    if (fade <= 0.0) return;
+    vec2 flow = vec2(dot(toEye, i.right), dot(toEye, i.down)) * p.turn;
+    float up = max(dot(toEye, n), 0.18);
+    vec2 stride = -flow / up * (0.16 * fade) / 20.0;
+    float level = 1.0;
+    vec2 at = p.uv;
+    for (int k = 0; k < 20; ++k) {
+        float h = textureLod(tNormal, vec3(fract(at), i.layer), 0.0).a;
+        if (h >= level) break;
+        level -= 1.0 / 20.0;
+        at += stride;
+    }
+    p.uv = fract(at);
+}
+#endif
 
 void main() {
 #if defined(CUTOUT) || defined(FADING)
@@ -37,27 +53,20 @@ void main() {
     if (!gl_FrontFacing) n = -n;
 #else
     Picture p = pictureAt(i.uv, i.style, world, n);
+#ifdef PARALLAX
+    sink(p, normalize(-i.position), n);
+#endif
 #endif
     vec4 c = read(tColour, p, i.layer);
-#if defined(CUTOUT) || defined(CANOPY)
-    if (c.a < 0.5) {   // the holes in a canopy fill with shade as it gets further away
 #ifdef CUTOUT
-        if ((i.style >> 21 & 3u) == 0u || dither(gl_FragCoord.xy, 9.0) >= smoothstep(44.0, 62.0, length(i.position))) discard;
-#endif
-        c.rgb *= 0.35;
-    }
+    if (c.a < 0.5) discard;
     c.rgb *= i.tint;
 #else
     if ((i.style >> 19 & 3u) != 0u) c.rgb *= mix(vec3(1.0), i.tint, c.a);   // alpha says how much of the colour of the land a texel takes
 #endif
     vec4 bump = read(tNormal, p, i.layer), s = readSurface(p, i.layer);
 
-#ifdef PARALLAX
-    float relief = 0.55 * smoothstep(48.0, 16.0, length(i.position));   // shading relief, full strength to the face edge; only distance calms it (anti-shimmer, not a border fade)
-#else
-    float relief = 0.0;
-#endif
-    vec2 slope = p.turn * (bump.xy * 2.0 - 1.0) * relief;
+    vec2 slope = p.turn * (bump.xy * 2.0 - 1.0);
     vec3 detail = vec3(slope, sqrt(max(0.05, 1.0 - dot(slope, slope))));
 #ifdef CUTOUT
     if ((i.style >> 25 & 1u) != 0u) n = normalize(vec3(0.0, 1.0, 0.0) + 0.25 * n);   // plants are lit like the ground they stand on

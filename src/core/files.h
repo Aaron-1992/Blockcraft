@@ -12,7 +12,6 @@ std::optional<Bytes> readFile(const std::filesystem::path& path);
 bool writeFile(const std::filesystem::path& path, const uint8_t* data, size_t size);
 inline bool writeFile(const std::filesystem::path& path, const Bytes& b) { return writeFile(path, b.data(), b.size()); }
 
-std::string utf8(const std::filesystem::path& path);   // for messages; names of files may be in any script
 std::filesystem::path executableDir();
 std::filesystem::path userDataDir();   // %APPDATA%\Blockcraft, ~/.local/share/blockcraft, ...
 

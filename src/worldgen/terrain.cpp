@@ -63,20 +63,7 @@ void Terrain::Area::collectIslands(int x0, int z0, int x1, int z1) {
             const float angle = rng.range(0.f, kTau);
             i.stream = i.radius > 24.f ? Vec2{std::cos(angle), std::sin(angle)} : Vec2{};
             i.id = rng.next();
-            if (i.y >= float(kHeight) - 70.f) continue;
-            islands_.push_back(i);
-            if (i.radius > 34.f && rng.chance(0.5f))   // shards that broke away and stayed nearby
-                for (int k = 0, shards = rng.range(1, 3); k < shards; ++k) {
-                    Island s = i;
-                    s.id = rng.next();
-                    s.radius = rng.range(5.f, 11.f);
-                    const float a = rng.range(0.f, kTau), off = i.radius + s.radius + rng.range(6.f, 30.f);
-                    s.x += std::cos(a) * off;
-                    s.z += std::sin(a) * off;
-                    s.y += rng.range(-26.f, 18.f);
-                    s.stream = {};
-                    if (s.y > 40.f && s.y < float(kHeight) - 70.f) islands_.push_back(s);
-                }
+            if (i.y < float(kHeight) - 70.f) islands_.push_back(i);
         }
 }
 
@@ -249,7 +236,7 @@ void Terrain::Area::shapeLandforms(Column& c, float& h, float x, float z, const 
     const float inland = smoothstep(2.f, 9.f, h);
 
     // rolling ground, so that plains are never a table
-    h += flat * inland * (4.5f * fbm2(x * (1 / 130.f), z * (1 / 130.f), 3, s + 20) + 0.4f * perlin2(x * (1 / 29.f), z * (1 / 29.f), s + 21));
+    h += flat * inland * (4.5f * fbm2(x * (1 / 130.f), z * (1 / 130.f), 3, s + 20) + 1.1f * perlin2(x * (1 / 21.f), z * (1 / 21.f), s + 21));
     if (h < 0) h += 5.f * fbm2(x * (1 / 80.f), z * (1 / 80.f), 3, s + 22) * smoothstep(-2.f, -14.f, h);
 
     // beaches: ease the last blocks above and below the waterline
@@ -271,7 +258,7 @@ void Terrain::Area::shapeLandforms(Column& c, float& h, float x, float z, const 
     if (mesa > 0.01f) {
         const float lift = h + 26.f * smoothstep(-0.05f, 0.20f, fbm2(x * (1 / 260.f), z * (1 / 260.f), 4, s + 40));
         const float edge = 3.5f * perlin2(x * (1 / 18.f), z * (1 / 18.f), s + 41);
-        float stepped = terrace(lift + edge, 17.f, 0.20f) + 1.5f;
+        float stepped = terrace(lift + edge, 17.f, 0.09f) + 1.5f;
         const float slot = std::fabs(perlin2(x * (1 / 170.f), z * (1 / 170.f), s + 42) + 0.12f * perlin2(x * (1 / 30.f), z * (1 / 30.f), s + 43));
         stepped = lerp(stepped, std::min(stepped, 7.f + 0.12f * stepped), smoothstep(0.055f, 0.022f, slot));
         h = lerp(h, stepped, mesa);
@@ -280,7 +267,7 @@ void Terrain::Area::shapeLandforms(Column& c, float& h, float x, float z, const 
 
     // sediment country elsewhere: ledges and cliff bands on the slopes
     const float ledges = smoothstep(0.05f, 0.25f, fbm2(x * (1 / 900.f), z * (1 / 900.f), 2, s + 45)) * smoothstep(0.35f, 0.7f, c.slope) * (1 - mesa);
-    if (ledges > 0.01f) h = lerp(h, terrace(h + 2.5f * perlin2(x * (1 / 25.f), z * (1 / 25.f), s + 46), 13.f, 0.30f), ledges * 0.55f);
+    if (ledges > 0.01f) h = lerp(h, terrace(h + 2.5f * perlin2(x * (1 / 25.f), z * (1 / 25.f), s + 46), 13.f, 0.17f), ledges * 0.85f);
 
     // karst: steep green towers over warm wet lowland
     const float karst = smoothstep(0.52f, 0.66f, wet) * smoothstep(0.20f, 0.32f, t) * smoothstep(0.10f, 0.22f, t_.karstRegion(x, z)) * inland *
@@ -347,32 +334,16 @@ void Terrain::Area::shapeVolcanoes(Column& c, float& h, float x, float z, float&
         const float dx = x - v.x, dz = z - v.z, wobble = 1.f + 0.13f * perlin2(x * (1 / 41.f), z * (1 / 41.f), t_.seed_ + 80);
         const float d = std::sqrt(dx * dx + dz * dz) * wobble;
         c.volcanic = std::max(c.volcanic, smoothstep(v.radius * 1.45f, v.radius * 0.55f, d) * (v.active ? 1.f : 0.75f));
-        if (d > v.radius * 1.3f) continue;
-        // The atlas cannot resolve the summit: cut the crater into a cone that blends back into the land over the whole
-        // flank, so no ring of cliff is left where the shaping stops. The rim the lake must stay under is the real one:
-        // the lowest ground on the crater circle, sampled from the atlas, not the cone's nominal height - on low ground
-        // the nominal rim stands above the land and the lake ends up a tower of water with nothing holding it.
-        float ringLow = 1e9f;
-        for (int k = 0; k < 8; ++k) {
-            const float a = float(k) * (kTau / 8.f);
-            ringLow = std::min(ringLow, macro(v.x + std::cos(a) * v.crater, v.z + std::sin(a) * v.crater).height);
-        }
-        const float rim = std::min(v.height * std::pow(1.f - v.crater / v.radius, 1.75f) + std::max(0.f, macro(v.x + v.radius * 1.05f, v.z).height) * 0.8f, ringLow + 4.f);
-        const float depth = 12.f + v.crater * 0.42f, r = d / v.crater;
-        float profile;
+        if (d > v.crater * 1.9f) continue;
+        // The atlas cannot resolve the summit: cut the crater into it here. All heights hang on the rim.
+        const float rim = v.height * std::pow(1.f - v.crater / v.radius, 1.75f) + std::max(0.f, macro(v.x + v.radius * 1.05f, v.z).height) * 0.8f;
+        const float depth = 14.f + v.crater * 0.55f, r = d / v.crater;
+        const float bowl = rim - depth * (1.f - r * r);
         if (r < 1.f) {
-            profile = rim - depth * (1.f - r * r);
-            profile = lerp(profile, rim, smoothstep(0.72f, 1.02f, r) * 0.55f);   // a rounded lip, never a wall of lava at the rim
-            (v.active ? lavaLevel : craterLake) = rim - depth * 0.42f - 2.f;
+            h = std::min(h, bowl);
+            (v.active ? lavaLevel : craterLake) = rim - depth * 0.42f;
         } else {
-            const float down = (d - v.crater) / std::max(v.radius - v.crater, 1.f);
-            profile = rim * std::pow(std::max(1.f - down * 0.92f, 0.f), 1.3f) + 2.5f * perlin2(x * (1 / 19.f), z * (1 / 19.f), t_.seed_ + 81);
-        }
-        const float w = smoothstep(v.radius * 1.28f, v.radius * 0.9f, d);
-        h = lerp(h, std::min(h, profile + std::max(0.f, h - rim) * 0.25f), w * (r < 1.f ? 1.f : 0.85f));
-        if (r < 1.f) {
-            h = std::min(h, profile);
-            h = lerp(h, std::max(h, profile), smoothstep(1.12f, 0.92f, r));   // where the land lies below the bowl, the bowl is built up to it
+            h = std::min(std::max(h, rim - (r - 1.f) * v.crater * 0.7f), rim + 5.f * perlin2(x * (1 / 17.f), z * (1 / 17.f), t_.seed_ + 81) + 3.f);
         }
         c.roughness = 0;
     }
@@ -398,27 +369,23 @@ void Terrain::Area::shapeWater(Column& c, float h, float wx, float wz, float lav
         if (d < bank) { bank = d; river = lerp(r.levelA, r.levelB, u); width = w; }
     }
     float lakeLevel;
-    float inLake = lake(wx, wz, lakeLevel);
-    if (inLake > 0.f && lakeLevel > h + 10.f) inLake = 0.f;   // a lake whose surface stands above this land is somebody else's lake: it does not hang in the air here
+    const float inLake = lake(wx, wz, lakeLevel);
 
     if (bank < 60.f) {
         // steep streams fall in steps: pools with small cascades between them
         const float fall = smoothstep(0.12f, 0.4f, c.slope);
         if (fall > 0) river = lerp(river, terrace(river, 5.f, 0.12f), fall);
-        if (inLake > 0.f) river = std::max(river, lakeLevel);   // a river reaching a lake ends at the lake's own level, and flows in
-        const float arid = smoothstep(0.15f, -0.25f, c.humidity);   // in dry country the stream is thinner and sits in its channel, not on a causeway of sand
-        width *= 1.f - 0.35f * arid;
+        if (inLake > 0.5f) river = std::max(river, lakeLevel);
         const float valley = 5.f + width * 0.9f + 14.f * (1.f - smoothstep(0.08f, 0.5f, c.slope)) * smoothstep(3.f, 12.f, width);
         if (bank > 0) {
             const float k = smoothstep(0.f, valley, bank);
-            const float floor = std::max(river, 0.f) + lerp(0.7f, 0.15f, arid) + bank * 0.05f * (1.f - 0.6f * arid);
+            const float floor = std::max(river, 0.f) + 0.7f + bank * 0.05f;
             h = lerp(floor, h, k);
             if (bank < 3.5f) h = std::max(h, std::floor(river) + 0.05f);
         } else {
             const float across = 1.f + bank / std::max(width * 0.5f, 0.5f);   // 1 at the bank, 0 mid-stream
             const float depth = 1.2f + width * 0.13f;
-            const float bed = std::floor(river) - 0.95f - depth * (1.f - across * across);
-            h = h > bed ? bed : std::max(h, bed - 1.5f);   // the bed follows the land where the land is lower: no ribbon of water floating over a dip
+            h = std::min(h, std::floor(river) - 0.95f - depth * (1.f - across * across));
             level = std::floor(river);
         }
         c.roughness *= smoothstep(6.f, 22.f, bank);
@@ -427,13 +394,10 @@ void Terrain::Area::shapeWater(Column& c, float h, float wx, float wz, float lav
 
     if (inLake > 0.f) {
         if (inLake > 0.5f) {
-            const float bed = lakeLevel - 0.6f - 7.f * smoothstep(0.5f, 0.95f, inLake);
-            h = h > bed ? bed : std::max(h, bed - 2.f);   // as with rivers: the bed may follow the land down a little, never fall away under the surface
+            h = std::min(h, lakeLevel - 0.6f - 7.f * smoothstep(0.5f, 0.95f, inLake));
             level = std::max(level, std::floor(lakeLevel));
-        } else if (bank > width * 0.5f + 1.5f) {
-            h = std::max(h, std::floor(lakeLevel) + 0.1f + 2.f * (0.5f - inLake));   // a shore all round - but never across a river's mouth
-        } else if (bank >= 0.f) {
-            h = std::min(h, std::floor(lakeLevel) - 0.4f);   // the channel cuts through the shore band and meets the lake
+        } else if (bank > 0) {
+            h = std::max(h, std::floor(lakeLevel) + 0.1f + 2.f * (0.5f - inLake));   // a shore all round
         }
         c.roughness = 0;
     }
@@ -464,23 +428,10 @@ void Terrain::Area::floatingIslands(Column& c, float x, float z) const {
             }
         }
         if (in <= 0.f) continue;
-        const float kindA = hashFloat(mix32(i.id + 21)), kindB = hashFloat(mix32(i.id + 22)), kindC = hashFloat(mix32(i.id + 23));
         const float body = std::sqrt(std::min(in * 2.2f, 1.f));
-        c.islandTop = i.y + 2.f + body * (2.f + 9.f * kindA + 6.f * std::max(0.f, fbm2(x * (1 / 48.f), z * (1 / 48.f), 3, i.id + 1)));
-        if (kindB < 0.3f) {   // a pinnacle off to one side: the island grew a tooth
-            const float px = i.x + (kindC - 0.5f) * i.radius, pz = i.z + (hashFloat(mix32(i.id + 24)) - 0.5f) * i.radius;
-            const float pd = std::sqrt((x - px) * (x - px) + (z - pz) * (z - pz)) / std::max(i.radius * 0.22f, 1.f);
-            c.islandTop += (5.f + 10.f * kindA) * std::exp(-pd * pd);
-        }
-        if (kindB > 0.72f && length(i.stream) <= 0.f && c.islandWater < 0) {   // a crater pond with no stream to feed it
-            const float dip = (2.5f + 3.f * kindA) * in * in;
-            c.islandTop -= dip;
-            c.islandWater = ifloor(c.islandTop + dip * 0.55f);
-        }
+        c.islandTop = i.y + 2.f + body * (3.f + 6.f * std::max(0.f, fbm2(x * (1 / 48.f), z * (1 / 48.f), 3, i.id + 1)));
         const float roots = 0.45f + 1.0f * ridged2(x * (1 / 25.f), z * (1 / 25.f), 2, i.id + 2);
-        const float underExp = 0.55f + 1.05f * kindC;                    // blunt bowl here, sharp cone there
-        const float underLen = i.radius * (0.38f + 0.55f * kindB) + 8.f;
-        c.islandBottom = i.y - 2.f - underLen * std::pow(in, underExp) * roots;
+        c.islandBottom = i.y - 2.f - (i.radius * 0.62f + 8.f) * std::pow(in, 0.8f) * roots;
         if (c.islandWater >= 0) c.islandTop = std::min(c.islandTop, float(c.islandWater) - 0.5f);
         else if (length(i.stream) > 0.f) c.islandTop = std::max(c.islandTop, float(ifloor(i.y) + 2) + 0.1f);   // banks above the stream
         return;

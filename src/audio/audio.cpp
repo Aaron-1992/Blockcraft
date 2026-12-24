@@ -148,36 +148,35 @@ void callback(ma_device* d, void* out, const void*, ma_uint32 frames) { static_c
 Audio::Audio(JobSystem& jobs, const fs::path& assets, bool silent) : state_(std::make_shared<State>()) {
     State& s = *state_;
     std::error_code ec;
-    struct Load { fs::path file; std::string name; size_t at; };
-    std::vector<Load> loads;                       // every clip gets its place before the first job starts to fill them
+    size_t found = 0;
     for (const auto& e : fs::directory_iterator(assets / "sounds", ec)) {
+        const std::string stem = e.path().stem().string();
         if (e.path().extension() != ".ogg") continue;
-        const std::string stem = utf8(e.path().stem()), name = stem.substr(0, stem.rfind('_'));
-        loads.push_back({e.path(), name, s.clips[name].size()});
+        const std::string name = stem.substr(0, stem.rfind('_'));
         s.clips[name].push_back(nullptr);
-    }
-    for (const Load& load : loads)
-        jobs.submit(-1.f, [state = state_, file = load.file, name = load.name, at = load.at] {
+        ++found;
+        jobs.submit(-1.f, [state = state_, file = e.path(), name, i = s.clips[name].size() - 1] {
             const auto bytes = readFile(file);
             int channels = 0, rate = 0;
             short* px = nullptr;
             const int n = bytes ? stb_vorbis_decode_memory(bytes->data(), int(bytes->size()), &channels, &rate, &px) : 0;
-            if (n <= 0) { logf("Cannot read %s", utf8(file).c_str()); return; }
+            if (n <= 0) { logf("Cannot read %s", file.string().c_str()); return; }
             auto c = std::make_shared<Clip>();
             c->rate = float(rate);
             c->samples.resize(size_t(n));
             for (size_t k = 0; k < size_t(n); ++k) c->samples[k] = px[k * size_t(channels)];
             free(px);
             std::lock_guard lock(state->mutex);
-            state->clips[name][at] = c;
+            state->clips[name][i] = c;
             for (size_t l = 0; l < kLoopCount; ++l) if (name == kLoops[l]) state->loops[l] = c;
         });
+    }
     jobs.submit(2.f, [state = state_, folder = assets / "music"] {
         std::error_code error;
         for (const auto& e : fs::directory_iterator(folder, error))
-            if (auto bytes = e.path().extension() == ".ogg" ? readFile(e.path()) : std::nullopt) { std::lock_guard lock(state->mutex); state->jukebox.add(utf8(e.path().stem()), std::move(*bytes)); }
+            if (auto bytes = e.path().extension() == ".ogg" ? readFile(e.path()) : std::nullopt) { std::lock_guard lock(state->mutex); state->jukebox.add(e.path().stem().string(), std::move(*bytes)); }
     });
-    if (loads.empty()) logf("No sounds in %s", utf8(assets / "sounds").c_str());
+    if (!found) logf("No sounds in %s", (assets / "sounds").string().c_str());
     if (silent) return;
     ma_device_config config = ma_device_config_init(ma_device_type_playback);
     config.playback.format = ma_format_f32;

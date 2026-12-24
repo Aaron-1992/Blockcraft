@@ -11,9 +11,7 @@ namespace bc {
 
 namespace { constexpr int kDrops = 9000, kRoof = 64; }
 
-Specks::Specks(const Textures& t) : textures_(&t) {
-    smokeLayer_ = t.layer("blocks/smoke");
-    dropLayer_ = t.layer("blocks/raindrop");
+Specks::Specks(const Textures& t) {
     layout_.create();
     glVertexArrayElementBuffer(layout_.id(), gl::quadIndices().id());
     for (GLuint i = 0; i < 4; ++i) {
@@ -79,48 +77,6 @@ void Specks::collect(const Session& s, const View& view, const Scene& scene, gl:
                 }
         }
     }
-    if (scene.debug & 1) {   // hitboxes: bodies, and the collision shapes of the blocks around the aim
-        auto edgesOf = [&](const AABB& a) {
-            for (int axis = 0; axis < 3; ++axis)
-                for (int c = 0; c < 4; ++c) {
-                    Vec3 p = a.min, q = a.min;
-                    const int u = (axis + 1) % 3, v = (axis + 2) % 3;
-                    if (c & 1) p[u] = q[u] = a.max[u];
-                    if (c & 2) p[v] = q[v] = a.max[v];
-                    q[axis] = a.max[axis];
-                    edges_.push_back({{p.x, p.y, p.z, 0}, {q.x, q.y, q.z, 0}});
-                }
-        };
-        auto bodyEdges = [&](const Body& b) { edgesOf(b.box().shifted(Vec3{b.pos - view.eye})); };
-        bodyEdges(s.player.body);
-        for (const Mob& m : s.creatures.all) bodyEdges(m.body);
-        const IVec3 centre = s.player.target ? s.player.target->pos : (view.eye + lookDirection(scene.yaw, scene.pitch) * 3.f).floor();
-        for (int dy = -1; dy <= 1; ++dy)
-            for (int dz = -2; dz <= 2; ++dz)
-                for (int dx = -2; dx <= 2; ++dx) {
-                    const IVec3 p = centre + IVec3{dx, dy, dz};
-                    const BlockState state = s.world.block(p);
-                    if (!state) continue;
-                    int around = 0;
-                    for (int f = 0; f < 4; ++f) if (connectsTo(state, s.world.block(p + IVec3{kFacingX[f], 0, kFacingZ[f]}))) around |= 1 << f;
-                    const Vec3 o = Vec3{DVec3{double(p.x), double(p.y), double(p.z)} - view.eye};
-                    for (const Box& b : collisionBoxes(state, around)) edgesOf(b.aabb().shifted(o));
-                }
-    }
-    if (scene.debug & 2) {   // chunk borders: verticals on the 16-block grid, squares on the section heights
-        auto seg = [&](Vec3 a, Vec3 b) { edges_.push_back({{a.x, a.y, a.z, 0}, {b.x, b.y, b.z, 0}}); };
-        const int y0 = (view.block.y & ~15) - 32;
-        for (int gx = (view.block.x & ~15) - 48; gx <= view.block.x + 48; gx += 16)
-            for (int gz = (view.block.z & ~15) - 48; gz <= view.block.z + 48; gz += 16)
-                seg({float(gx - view.eye.x), float(y0 - view.eye.y), float(gz - view.eye.z)}, {float(gx - view.eye.x), float(y0 + 96 - view.eye.y), float(gz - view.eye.z)});
-        for (int gy = y0; gy <= y0 + 96; gy += 16)
-            for (int cx = (view.block.x & ~15) - 16; cx <= view.block.x + 16; cx += 16)
-                for (int cz = (view.block.z & ~15) - 16; cz <= view.block.z + 16; cz += 16) {
-                    const float x0 = float(cx - view.eye.x), z0 = float(cz - view.eye.z), y = float(gy - view.eye.y);
-                    seg({x0, y, z0}, {x0 + 16, y, z0}); seg({x0 + 16, y, z0}, {x0 + 16, y, z0 + 16});
-                    seg({x0 + 16, y, z0 + 16}, {x0, y, z0 + 16}); seg({x0, y, z0 + 16}, {x0, y, z0});
-                }
-    }
     auto put = [&](const auto& v, size_t& at) {
         if (v.empty()) return;
         at = stream.left() > v.size() * sizeof v[0] + 256 ? stream.write(v.data(), v.size(), 16) : SIZE_MAX;
@@ -145,7 +101,6 @@ void Specks::collect(const Session& s, const View& view, const Scene& scene, gl:
 
 void Specks::drawSolid(const Mat4& look) const {
     if (hard_.empty()) return;
-    textures_->colours().bind(0);
     solid_.use().set("uRight", Vec3{look.at(0, 0), look.at(1, 0), look.at(2, 0)}).set("uUp", Vec3{look.at(0, 1), look.at(1, 1), look.at(2, 1)});
     glBindVertexArray(layout_.id());
     glVertexArrayVertexBuffer(layout_.id(), 0, stream_, GLintptr(hardAt_), sizeof(Speck));
@@ -174,16 +129,14 @@ void Specks::drawSoft(const Mat4& look) const {
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
     if (!puffs_.empty()) {
-        textures_->colours().bind(0);
-        soft_.use().set("uRight", Vec3{look.at(0, 0), look.at(1, 0), look.at(2, 0)}).set("uUp", Vec3{look.at(0, 1), look.at(1, 1), look.at(2, 1)}).set("uSmoke", smokeLayer_);
+        soft_.use().set("uRight", Vec3{look.at(0, 0), look.at(1, 0), look.at(2, 0)}).set("uUp", Vec3{look.at(0, 1), look.at(1, 1), look.at(2, 1)});
         glBindVertexArray(layout_.id());
         glVertexArrayVertexBuffer(layout_.id(), 0, stream_, GLintptr(puffsAt_), sizeof(Speck));
         glDrawElementsInstanced(GL_TRIANGLES, 6, GL_UNSIGNED_INT, nullptr, GLsizei(puffs_.size()));
     }
     if (falling_ > 0.01f) {
         roof_.bind(8);
-        textures_->colours().bind(0);
-        rain_.use().set("uSnow", snow_ ? 1 : 0).set("uDrop", snow_ ? smokeLayer_ : dropLayer_);
+        rain_.use().set("uSnow", snow_ ? 1 : 0);
         glBindVertexArray(lines_.id());
         glVertexArrayVertexBuffer(lines_.id(), 0, stream_, 0, 0);   // the attributes are not read
         glDrawElements(GL_TRIANGLES, 6 * int(float(snow_ ? kDrops : kDrops * 3 / 4) * falling_), GL_UNSIGNED_INT, nullptr);

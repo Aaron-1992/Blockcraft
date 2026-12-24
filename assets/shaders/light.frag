@@ -18,18 +18,20 @@ out vec4 oColour;
 
 vec3 stars(vec3 dir) {
     vec3 d = vec3(dir.x * uTurn.x + dir.y * uTurn.y, dir.y * uTurn.x - dir.x * uTurn.y, dir.z);   // turns with the sun
-    // Cells in direction space, hashed in 3D: no cube faces, so no seams anywhere in the night sky.
-    vec3 cell = d * 90.0, id = floor(cell);
-    uint h = hash(uvec3(ivec3(id)) + 100u);
+    vec3 a = abs(d);
+    vec2 uv = a.x > a.y && a.x > a.z ? d.yz / a.x : a.y > a.z ? d.xz / a.y : d.xy / a.z;
+    float face = a.x > a.y && a.x > a.z ? sign(d.x) : a.y > a.z ? 2.0 + sign(d.y) : 4.0 + sign(d.z);
+    vec2 cell = uv * 110.0, id = floor(cell);
+    uint h = hash(uvec3(ivec3(id, face)) + 100u);
     vec3 light = vec3(0.0);
     float band = exp(-sq(dot(d, normalize(vec3(0.35, 0.5, 0.79)))) * 9.0);
-    if (unit(h) < 0.06 + 0.20 * band) {
-        vec3 at = id + 0.2 + 0.6 * vec3(unit(hash(h)), unit(hash(h + 7u)), unit(hash(h + 11u)));
+    if (unit(h) < 0.05 + 0.17 * band) {
+        vec2 at = id + 0.2 + 0.6 * vec2(unit(hash(h)), unit(hash(h + 7u)));
         float size = unit(hash(h + 3u)), warm = unit(hash(h + 5u));
-        light = exp(-dot(cell - at, cell - at) * 55.0) * (0.05 + 1.2 * pow(size, 11.0)) * mix(vec3(0.72, 0.84, 1.15), vec3(1.15, 0.92, 0.72), warm);
+        light = exp(-dot(cell - at, cell - at) * 60.0) * (0.06 + 1.3 * pow(size, 11.0)) * mix(vec3(0.72, 0.84, 1.15), vec3(1.15, 0.92, 0.72), warm);
         light *= 0.75 + 0.25 * sin(uCameraFract.w * (2.0 + 4.0 * warm) + float(h & 255u));
     }
-    float cloudy = valueNoise(d.xy * 7.0 + d.z * 3.0) * 0.6 + valueNoise(d.yz * 17.0 - d.x * 5.0) * 0.4;
+    float cloudy = valueNoise(uv * 5.0 + face) * 0.6 + valueNoise(uv * 13.0 + face) * 0.4;
     light += band * smoothstep(0.35, 0.95, cloudy) * vec3(0.010, 0.012, 0.019);
     return light * uTurn.z * smoothstep(-0.02, 0.16, dir.y);
 }
@@ -129,11 +131,12 @@ void main() {
     light += shine * image;
 
     // --- lamps
-    vec3 lamp = lampLight(l.rgb, away, max(dot(n, v), 0.0));
-    light += (m.albedo * (0.6 + 0.4 * ao) + shine * 0.35) * lamp * ao * (1.0 - m.glow);
-    light += m.albedo * vec3(0.0100, 0.0110, 0.0135) * ao;   // so that the darkest cave still has shapes
+    vec3 lamp = l.rgb * l.rgb * (0.25 + 1.9 * l.rgb * l.rgb) * 1.15;
+    if (uHand.w > 0.0) lamp += uHand.rgb * sq(max(0.0, 1.0 - away / uHand.w)) * (0.35 + 0.65 * max(dot(n, v), 0.0)) * 1.4;
+    light += (m.albedo * (0.6 + 0.4 * ao) + shine * 0.35) * lamp * ao;
+    light += m.albedo * vec3(0.0045, 0.0050, 0.0062) * ao;   // so that the darkest cave still has shapes
     vec3 own = m.metal ? m.f0 : m.albedo;
-    light += own * m.glow * m.glow * min(3.5, 1.5 / uExposure.x);   // what glows keeps its colour however well the eye sees in the dark
+    light += own * m.glow * m.glow * 5.5;
 
     oColour = vec4(throughAir(light, dir, away, vUv), 1.0);
 }

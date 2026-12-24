@@ -82,7 +82,7 @@ ItemRegistry::ItemRegistry() {
                           {"raw_venison", 3, 1.8f, 0}, {"cooked_venison", 7, 10.f, 0}, {"raw_hare", 3, 1.8f, 0}, {"cooked_hare", 5, 6.f, 0}, {"raw_trout", 2, 0.4f, 0}, {"cooked_trout", 5, 6.f, 0}})
         add({.name = m.name, .kind = ItemKind::Food, .places = m.places, .texture = m.name, .stack = std::string_view(m.name) == "mushroom_stew" ? 1 : 64, .food = m.food, .saturation = m.saturation, .category = "food"});
 
-    static const char* const creatures[size_t(Creature::Count)] = {"sheep", "cow", "boar", "deer", "hare", "hen", "wolf", "trout", "walker", "shooter", "spider", "wisp"};
+    static const char* const creatures[size_t(Creature::Count)] = {"sheep", "cow", "boar", "deer", "hare", "hen", "wolf", "trout", "ghoul", "skeleton", "spider", "wisp"};
     for (int i = 0; i < int(Creature::Count); ++i)
         add({.name = std::string(creatures[i]) + "_spawn_egg", .kind = ItemKind::Spawner, .texture = "spawn_egg", .creature = Creature(i), .category = "creatures"});
 }
