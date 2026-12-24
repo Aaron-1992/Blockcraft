@@ -167,15 +167,16 @@ bool Textures::load() {
         }
     });
 
-    auto upload = [&](gl::Texture& t, GLenum format, std::vector<uint8_t> (&levels)[kLevels], GLenum filter) {
+    auto upload = [&](gl::Texture& t, GLenum format, std::vector<uint8_t> (&levels)[kLevels], GLenum filter, GLenum minFilter) {
         t.makeArray(format, kSize, kSize, int(count), kLevels, filter, GL_REPEAT);
         for (int l = 0; l < kLevels; ++l) glTextureSubImage3D(t.id(), l, 0, 0, 0, kSize >> l, kSize >> l, GLsizei(count), GL_RGBA, GL_UNSIGNED_BYTE, levels[l].data());
-        if (filter == GL_LINEAR) glTextureParameterf(t.id(), GL_TEXTURE_MAX_ANISOTROPY, 4.f);
-        else glTextureParameteri(t.id(), GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
+        glTextureParameteri(t.id(), GL_TEXTURE_MIN_FILTER, minFilter);
+        if (minFilter != GL_NEAREST_MIPMAP_NEAREST) glTextureParameterf(t.id(), GL_TEXTURE_MAX_ANISOTROPY, 8.f);
     };
-    upload(colourArray_, GL_SRGB8_ALPHA8, colours, GL_NEAREST);   // crisp texels everywhere, no filtering between them
-    upload(normalArray_, GL_RGBA8, normals, GL_NEAREST);
-    upload(surfaceArray_, GL_RGBA8, surfaces, GL_NEAREST);       // contains codes, which must not be blended
+    // texels stay nearest, as asked; only the choice between mip levels blends, with anisotropy, so the distance stops crawling
+    upload(colourArray_, GL_SRGB8_ALPHA8, colours, GL_NEAREST, GL_NEAREST_MIPMAP_LINEAR);
+    upload(normalArray_, GL_RGBA8, normals, GL_NEAREST, GL_NEAREST_MIPMAP_LINEAR);
+    upload(surfaceArray_, GL_RGBA8, surfaces, GL_NEAREST, GL_NEAREST_MIPMAP_NEAREST);   // contains codes, which must not be blended
     logf("%zu textures loaded, %d missing", count, missing.load());
     return missing == 0;
 }

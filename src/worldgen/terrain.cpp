@@ -347,7 +347,7 @@ void Terrain::Area::shapeVolcanoes(Column& c, float& h, float x, float z, float&
         const float dx = x - v.x, dz = z - v.z, wobble = 1.f + 0.13f * perlin2(x * (1 / 41.f), z * (1 / 41.f), t_.seed_ + 80);
         const float d = std::sqrt(dx * dx + dz * dz) * wobble;
         c.volcanic = std::max(c.volcanic, smoothstep(v.radius * 1.45f, v.radius * 0.55f, d) * (v.active ? 1.f : 0.75f));
-        if (d > v.radius * 1.12f) continue;
+        if (d > v.radius * 1.3f) continue;
         // The atlas cannot resolve the summit: cut the crater into a cone that blends back into the land over the whole
         // flank, so no ring of cliff is left where the shaping stops.
         const float rim = v.height * std::pow(1.f - v.crater / v.radius, 1.75f) + std::max(0.f, macro(v.x + v.radius * 1.05f, v.z).height) * 0.8f;
@@ -355,12 +355,13 @@ void Terrain::Area::shapeVolcanoes(Column& c, float& h, float x, float z, float&
         float profile;
         if (r < 1.f) {
             profile = rim - depth * (1.f - r * r);
+            profile = lerp(profile, rim, smoothstep(0.72f, 1.02f, r) * 0.55f);   // a rounded lip, never a wall of lava at the rim
             (v.active ? lavaLevel : craterLake) = rim - depth * 0.42f;
         } else {
             const float down = (d - v.crater) / std::max(v.radius - v.crater, 1.f);
             profile = rim * std::pow(std::max(1.f - down * 0.92f, 0.f), 1.3f) + 2.5f * perlin2(x * (1 / 19.f), z * (1 / 19.f), t_.seed_ + 81);
         }
-        const float w = smoothstep(v.radius * 1.1f, v.radius * 0.82f, d);
+        const float w = smoothstep(v.radius * 1.28f, v.radius * 0.9f, d);
         h = lerp(h, std::min(h, profile + std::max(0.f, h - rim) * 0.25f), w * (r < 1.f ? 1.f : 0.85f));
         if (r < 1.f) h = std::min(h, profile);
         c.roughness = 0;
@@ -394,10 +395,12 @@ void Terrain::Area::shapeWater(Column& c, float h, float wx, float wz, float lav
         const float fall = smoothstep(0.12f, 0.4f, c.slope);
         if (fall > 0) river = lerp(river, terrace(river, 5.f, 0.12f), fall);
         if (inLake > 0.f) river = std::max(river, lakeLevel);   // a river reaching a lake ends at the lake's own level, and flows in
+        const float arid = smoothstep(0.15f, -0.25f, c.humidity);   // in dry country the stream is thinner and sits in its channel, not on a causeway of sand
+        width *= 1.f - 0.35f * arid;
         const float valley = 5.f + width * 0.9f + 14.f * (1.f - smoothstep(0.08f, 0.5f, c.slope)) * smoothstep(3.f, 12.f, width);
         if (bank > 0) {
             const float k = smoothstep(0.f, valley, bank);
-            const float floor = std::max(river, 0.f) + 0.7f + bank * 0.05f;
+            const float floor = std::max(river, 0.f) + lerp(0.7f, 0.15f, arid) + bank * 0.05f * (1.f - 0.6f * arid);
             h = lerp(floor, h, k);
             if (bank < 3.5f) h = std::max(h, std::floor(river) + 0.05f);
         } else {

@@ -81,7 +81,10 @@ const std::vector<Part>& partsOf(Creature c) {
         {ArmA, -6.5f, 22, 0, -8, 15, -1.5f, 3, 7, 3, "robot_armour"}, {ArmA, -6.5f, 22, 0, -8, 8, -1.5f, 3, 7, 3, "robot_joint"}, {ArmA, -6.5f, 22, 0, -8.5f, 5, -2, 4, 3, 4, "robot_joint"},
         {ArmB, 6.5f, 22, 0, 5, 15, -1.5f, 3, 7, 3, "robot_armour"}, {ArmB, 6.5f, 22, 0, 5, 8, -1.5f, 3, 7, 3, "robot_joint"}, {ArmB, 6.5f, 22, 0, 4.5f, 5, -2, 4, 3, 4, "robot_joint"},
         {LegA, -2.5f, 11, 0, -4, 6, -2, 3, 5, 3, "robot_armour"}, {LegA, -2.5f, 11, 0, -4, 1, -2, 3, 5, 3, "robot_joint"}, {LegA, -2.5f, 11, 0, -4, 0, -3.5f, 3, 1, 5, "robot_armour"},
-        {LegB, 2.5f, 11, 0, 1, 6, -2, 3, 5, 3, "robot_armour"}, {LegB, 2.5f, 11, 0, 1, 1, -2, 3, 5, 3, "robot_joint"}, {LegB, 2.5f, 11, 0, 1, 0, -3.5f, 3, 1, 5, "robot_armour"}};
+        {LegB, 2.5f, 11, 0, 1, 6, -2, 3, 5, 3, "robot_armour"}, {LegB, 2.5f, 11, 0, 1, 1, -2, 3, 5, 3, "robot_joint"}, {LegB, 2.5f, 11, 0, 1, 0, -3.5f, 3, 1, 5, "robot_armour"},
+        {Body, 0, 0, 0, -2.6f, 22, 4.2f, 1.3f, 4.5f, 1.3f, "robot_joint"}, {Body, 0, 0, 0, 1.3f, 22, 4.2f, 1.3f, 4.5f, 1.3f, "robot_joint"},
+        {LegA, -2.5f, 11, 0, -5.6f, 9.4f, -2, 5.2f, 3, 4, "robot_joint"}, {LegB, 2.5f, 11, 0, 0.4f, 9.4f, -2, 5.2f, 3, 4, "robot_joint"},
+        {LegA, -2.5f, 11, 0, -4.4f, 5, -3.4f, 3.8f, 2.6f, 1.3f, "robot_armour"}, {LegB, 2.5f, 11, 0, 0.6f, 5, -3.4f, 3.8f, 2.6f, 1.3f, "robot_armour"}};
     static const std::vector<Part> skeleton{
         {Body, 0, 0, 0, -4, 13, -2.5f, 8, 10, 5, "robot_frame", "shooter_chest"}, {Body, 0, 0, 0, -3, 11, -2, 6, 2, 4, "robot_joint"},
         {Body, 0, 0, 0, -2.5f, 24, -2, 5, 2, 4, "robot_joint"}, {Body, 0, 0, 0, 2.5f, 15, 2.5f, 5, 7, 2, "robot_frame"},
@@ -93,7 +96,11 @@ const std::vector<Part>& partsOf(Creature c) {
         {ArmB, 5.5f, 23, 0, 4, 16, -1, 2.5f, 7, 2.5f, "robot_frame"}, {ArmB, 5.5f, 23, 0, 4, 10, -1, 2.5f, 6, 2.5f, "robot_joint"},
         {ArmB, 5.5f, 23, 0, 3.5f, 9, -7, 4, 3, 9, "robot_joint"}, {ArmB, 5.5f, 23, 0, 4, 10.2f, -11, 2, 1.6f, 4, "robot_frame"}, {ArmB, 5.5f, 23, 0, 4.2f, 10.4f, -13, 1.6f, 1.2f, 2, "robot_eye_red"},
         {LegA, -2, 11, 0, -3, 6, -1.5f, 2.5f, 5, 2.5f, "robot_frame"}, {LegA, -2, 11, 0, -3, 1, -1.5f, 2.5f, 5, 2.5f, "robot_joint"}, {LegA, -2, 11, 0, -3, 0, -3, 2.5f, 1, 4.5f, "robot_frame"},
-        {LegB, 2, 11, 0, 0.5f, 6, -1.5f, 2.5f, 5, 2.5f, "robot_frame"}, {LegB, 2, 11, 0, 0.5f, 1, -1.5f, 2.5f, 5, 2.5f, "robot_joint"}, {LegB, 2, 11, 0, 0.5f, 0, -3, 2.5f, 1, 4.5f, "robot_frame"}};
+        {LegB, 2, 11, 0, 0.5f, 6, -1.5f, 2.5f, 5, 2.5f, "robot_frame"}, {LegB, 2, 11, 0, 0.5f, 1, -1.5f, 2.5f, 5, 2.5f, "robot_joint"}, {LegB, 2, 11, 0, 0.5f, 0, -3, 2.5f, 1, 4.5f, "robot_frame"},
+        {Head, 0, 26, 0, -0.8f, 32, -4, 1.6f, 1.4f, 4.5f, "robot_frame"}, {Head, 0, 26, 0, -0.5f, 32.3f, -6, 1, 0.9f, 2, "robot_eye_red"},
+        {Body, 0, 0, 0, -5.6f, 22.6f, -1.6f, 2, 2, 4, "robot_frame"}, {Body, 0, 0, 0, 3.6f, 22.6f, -1.6f, 2, 2, 4, "robot_frame"},
+        {Body, 0, 0, 0, -5.9f, 23.2f, -3.4f, 1.4f, 0.9f, 0.6f, "robot_eye_red"}, {Body, 0, 0, 0, 3.9f, 23.2f, -3.4f, 1.4f, 0.9f, 0.6f, "robot_eye_red"},
+        {LegB, 2, 11, 0, 3, 6.5f, -1, 1.2f, 3, 2.6f, "robot_joint"}};
     static const std::vector<Part> spider = [] {
         std::vector<Part> p{{Head, 0, 6, -3, -4, 3, -10, 8, 7, 7, "spider_shell", "spider_face"}, {Body, 0, 0, 0, -3, 4, -3, 6, 6, 6, "spider_shell"}, {Body, 0, 0, 0, -5, 3.5f, 3, 10, 9, 12, "spider_shell"}};
         for (int i = 0; i < 8; ++i) {
