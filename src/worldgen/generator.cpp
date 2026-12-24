@@ -193,8 +193,14 @@ void Generator::hollowOut(Work& w) const {
                         const float u = float(k) * (1.f / kLattice);
                         const int c = z * kChunk + i * kLattice + k;
                         if (layer[c] == 0 || layer[c] == B.bedrock) continue;
-                        if (caves_.open(w.cave[size_t(c)], {lerp(a.a, b.a, u), lerp(a.b, b.b, u), lerp(a.hall, b.hall, u)}, y))
-                            layer[c] = y > Caves::kLiquidLevel ? B.air : w.cave[size_t(c)].deep == CaveBiome::Magma ? B.lava : B.water;
+                        if (caves_.open(w.cave[size_t(c)], {lerp(a.a, b.a, u), lerp(a.b, b.b, u), lerp(a.hall, b.hall, u)}, y)) {
+                            // Liquid pools on the floor of the Deep and follows it: a skin over the rock, never a slab
+                            // sliced at one height across a passage mouth. Upper caves stay dry.
+                            const Caves::Column& cc = w.cave[size_t(c)];
+                            const float poolTop = cc.deepRoof > cc.deepFloor ? std::min(float(Caves::kLiquidLevel), cc.deepFloor + 1.5f) : -1.f;
+                            const BlockState below = y > 0 ? w.v[size_t(at(i * kLattice + k, y - 1, z))] : B.bedrock;
+                            layer[c] = float(y) <= poolTop && below != 0 && below != B.air ? (cc.deep == CaveBiome::Magma ? B.lava : B.water) : B.air;
+                        }
                     }
                 }
             }

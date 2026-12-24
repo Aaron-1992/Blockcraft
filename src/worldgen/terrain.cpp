@@ -380,7 +380,7 @@ void Terrain::Area::shapeWater(Column& c, float h, float wx, float wz, float lav
         // steep streams fall in steps: pools with small cascades between them
         const float fall = smoothstep(0.12f, 0.4f, c.slope);
         if (fall > 0) river = lerp(river, terrace(river, 5.f, 0.12f), fall);
-        if (inLake > 0.5f) river = std::max(river, lakeLevel);
+        if (inLake > 0.f) river = std::max(river, lakeLevel);   // a river reaching a lake ends at the lake's own level, and flows in
         const float valley = 5.f + width * 0.9f + 14.f * (1.f - smoothstep(0.08f, 0.5f, c.slope)) * smoothstep(3.f, 12.f, width);
         if (bank > 0) {
             const float k = smoothstep(0.f, valley, bank);
@@ -401,8 +401,10 @@ void Terrain::Area::shapeWater(Column& c, float h, float wx, float wz, float lav
         if (inLake > 0.5f) {
             h = std::min(h, lakeLevel - 0.6f - 7.f * smoothstep(0.5f, 0.95f, inLake));
             level = std::max(level, std::floor(lakeLevel));
-        } else if (bank > 0) {
-            h = std::max(h, std::floor(lakeLevel) + 0.1f + 2.f * (0.5f - inLake));   // a shore all round
+        } else if (bank > width * 0.5f + 1.5f) {
+            h = std::max(h, std::floor(lakeLevel) + 0.1f + 2.f * (0.5f - inLake));   // a shore all round - but never across a river's mouth
+        } else if (bank >= 0.f) {
+            h = std::min(h, std::floor(lakeLevel) - 0.4f);   // the channel cuts through the shore band and meets the lake
         }
         c.roughness = 0;
     }

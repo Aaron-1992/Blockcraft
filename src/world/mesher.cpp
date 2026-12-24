@@ -382,7 +382,7 @@ private:
             }
             case Shape::Vine: case Shape::Ladder: {
                 const int f = kFacingFace[(m + 2) & 3];
-                if (s.shape == Shape::Vine) st.wave = Wave::Leaves;
+                if (s.shape == Shape::Vine) { st.wave = Wave::Plant; st.high = true; }   // hangs: the top is fixed, the loose end sways
                 const Frame& fr = kFrame[f];
                 float o[3] = {float(x * 16), float(y * 16), float(z * 16)}, u[3] = {0, 0, 0}, v[3] = {0, 16, 0};
                 o[fr.nAxis] += fr.nSign > 0 ? 1.f : 15.f;

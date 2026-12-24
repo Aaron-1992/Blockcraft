@@ -79,6 +79,8 @@ bool Textures::load() {
     std::vector<std::string> paths;
     for (const std::string& n : BlockRegistry::get().textureNames()) paths.push_back("blocks/" + n);
     for (int k = 0; k < 10; ++k) paths.push_back("blocks/destroy_" + std::to_string(k));   // cracks
+    paths.push_back("blocks/smoke");      // particles and rain wear real textures now
+    paths.push_back("blocks/raindrop");
     for (const char* folder : {"items", "creatures"}) {
         std::vector<std::string> names;
         std::error_code ec;

@@ -4,14 +4,16 @@ in vec4 vColour, vLight;
 flat in ivec4 vLook;
 flat in vec3 vNormal;
 #ifdef SOFT
+layout(binding = 0) uniform sampler2DArray tColour;
 layout(binding = 14) uniform sampler2D tDepth;
+uniform int uSmoke;
 layout(location = 0) out vec4 oColour;
 in float vAway;
 void main() {
-    vec2 p = floor(vUv * 8.0) / 8.0 + 0.0625 - 0.5;   // smoke in little steps, like everything else here
-    float a = vColour.a * clamp(distanceOf(texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).r) - vAway, 0.0, 0.35) / 0.35 * smoothstep(0.5, 0.22, length(p) + 0.12 * unit(hash(uvec3(uvec2(vUv * 8.0), uint(vLook.w + int(vColour.r * 200.0))))));
+    vec4 smoke = textureLod(tColour, vec3(vUv, float(uSmoke)), 0.0);   // a real puff, break-up and all
+    float a = vColour.a * smoke.a * clamp(distanceOf(texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).r) - vAway, 0.0, 0.35) / 0.35;
     if (a < 0.01) discard;
-    oColour = vec4(vColour.rgb * a, a);
+    oColour = vec4(vColour.rgb * smoke.rgb * a, a);
 }
 #else
 layout(binding = 0) uniform sampler2DArray tColour;

@@ -170,7 +170,7 @@ private:
         c.rough = 0.03f;
         const float deep = clamp01((float(c.c.waterTop) - c.c.height) / 14.f);
         const Vec3 water = linear(waterColour(c.c.temperature, c.c.humidity));
-        c.topColour = c.sideColour = lerp(lerp(water, colourOf(B.sand, false, c.c), 0.35f), water * 0.35f, deep);
+        c.topColour = c.sideColour = lerp(lerp(water, colourOf(B.sand, false, c.c), 0.5f), water * 0.55f, deep);   // the same light-washed water the near mesh shows, so the seam at full detail is invisible
     }
 
     // Far away single trees no longer show: the canopy lies on the ground where a wood stands.

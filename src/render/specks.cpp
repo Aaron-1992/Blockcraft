@@ -11,7 +11,9 @@ namespace bc {
 
 namespace { constexpr int kDrops = 9000, kRoof = 64; }
 
-Specks::Specks(const Textures& t) {
+Specks::Specks(const Textures& t) : textures_(&t) {
+    smokeLayer_ = t.layer("blocks/smoke");
+    dropLayer_ = t.layer("blocks/raindrop");
     layout_.create();
     glVertexArrayElementBuffer(layout_.id(), gl::quadIndices().id());
     for (GLuint i = 0; i < 4; ++i) {
@@ -143,6 +145,7 @@ void Specks::collect(const Session& s, const View& view, const Scene& scene, gl:
 
 void Specks::drawSolid(const Mat4& look) const {
     if (hard_.empty()) return;
+    textures_->colours().bind(0);
     solid_.use().set("uRight", Vec3{look.at(0, 0), look.at(1, 0), look.at(2, 0)}).set("uUp", Vec3{look.at(0, 1), look.at(1, 1), look.at(2, 1)});
     glBindVertexArray(layout_.id());
     glVertexArrayVertexBuffer(layout_.id(), 0, stream_, GLintptr(hardAt_), sizeof(Speck));
@@ -171,14 +174,16 @@ void Specks::drawSoft(const Mat4& look) const {
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
     if (!puffs_.empty()) {
-        soft_.use().set("uRight", Vec3{look.at(0, 0), look.at(1, 0), look.at(2, 0)}).set("uUp", Vec3{look.at(0, 1), look.at(1, 1), look.at(2, 1)});
+        textures_->colours().bind(0);
+        soft_.use().set("uRight", Vec3{look.at(0, 0), look.at(1, 0), look.at(2, 0)}).set("uUp", Vec3{look.at(0, 1), look.at(1, 1), look.at(2, 1)}).set("uSmoke", smokeLayer_);
         glBindVertexArray(layout_.id());
         glVertexArrayVertexBuffer(layout_.id(), 0, stream_, GLintptr(puffsAt_), sizeof(Speck));
         glDrawElementsInstanced(GL_TRIANGLES, 6, GL_UNSIGNED_INT, nullptr, GLsizei(puffs_.size()));
     }
     if (falling_ > 0.01f) {
         roof_.bind(8);
-        rain_.use().set("uSnow", snow_ ? 1 : 0);
+        textures_->colours().bind(0);
+        rain_.use().set("uSnow", snow_ ? 1 : 0).set("uDrop", snow_ ? smokeLayer_ : dropLayer_);
         glBindVertexArray(lines_.id());
         glVertexArrayVertexBuffer(lines_.id(), 0, stream_, 0, 0);   // the attributes are not read
         glDrawElements(GL_TRIANGLES, 6 * int(float(snow_ ? kDrops : kDrops * 3 / 4) * falling_), GL_UNSIGNED_INT, nullptr);

@@ -51,7 +51,8 @@ Vertex unpackVertex() {
     uint wave = v.style >> 23 & 3u;
     if (wave == 1u) v.position += windAt(worldOf(v.position), 0.035 * (1.0 + uWeather.x));
     if (wave == 2u) {
-        float high = at.y + float(v.style >> 26 & 1u);
+        const bool hangs = (v.style >> 26 & 1u) != 0u && (v.style >> 25 & 1u) == 0u;   // a vine: fixed at the top, free at the loose end
+        float high = hangs ? 1.0 - at.y : at.y + float(v.style >> 26 & 1u);
         if (high > 0.0) { vec3 d = windAt(worldOf(vec3(v.position.x, 0.0, v.position.z)), 0.07 * (1.0 + 1.5 * uWeather.x)); v.position.xz += d.xz * high; }
     }
 #endif

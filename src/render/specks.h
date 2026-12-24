@@ -25,6 +25,8 @@ private:
 
     gl::VertexArray layout_, lines_;
     gl::Shader solid_, soft_, rain_, line_;
+    const Textures* textures_ = nullptr;
+    int smokeLayer_ = 0, dropLayer_ = 0;
     gl::Texture roof_;                                            // height of the topmost block, 64 x 64 around the camera
     std::vector<Speck> hard_, puffs_;
     std::vector<Line> edges_;

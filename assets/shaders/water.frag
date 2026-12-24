@@ -58,6 +58,7 @@ void main() {
         vec4 near = uTurn.w > 0.5 ? mirrorOnScreen(tScene, tDepth, p + n * 0.02, r, gl_FragCoord.xy, 14) : vec4(0.0);
         vec3 shine = mirror * mix(image, near.rgb, near.a) + specular(m, n, -dir, uLight.xyz) * sun;
         float cover = c.a;
+        if (cover < 0.99) shine *= 0.30;   // glass stays quiet glass: a faint sheen, not a mirror that shouts at every angle
         vec3 total = throughAir(light, dir, away, uv);
         oColour = vec4(total * cover + shine, min(1.0, cover + luma(mirror)));
         return;

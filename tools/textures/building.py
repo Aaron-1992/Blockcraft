@@ -412,3 +412,23 @@ def damage(stage):
 
 for _i in range(10):
     define(f"destroy_{_i}", lambda i=_i: damage(i))
+
+
+def smoke_puff():
+    p, r = Paint(15), np.random.default_rng(11)
+    for _ in range(46):
+        a, rr = r.random() * 6.283, r.random() ** 0.6 * 5.2
+        p.oval(8.0 + rr * np.cos(a), 8.0 + rr * np.sin(a) * 0.9, r.uniform(0.8, 2.0), r.uniform(0.7, 1.3), "ffffff")
+    return p.material(cut=0.0)
+
+
+def rain_drop():
+    p, r = Paint(15), np.random.default_rng(7)
+    p.line([(8.0, 0.5), (8.0, 9.0)], 0.5, 0.3, "dfeaf5")
+    p.oval(8.0, 11.5, 1.3, 1.2, "dfeaf5")
+    p.oval(8.0, 13.5, 0.9, 0.8, "ffffff")
+    return p.material(cut=0.0)
+
+
+define("smoke", smoke_puff)
+define("raindrop", rain_drop)
