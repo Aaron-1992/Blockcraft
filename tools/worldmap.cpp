@@ -1,5 +1,6 @@
 // Draws maps of generated worlds without starting the game.
 //   worldmap planet  <seed> <out.png>                       the whole planet, one pixel per 32 blocks
+//   worldmap globe   <seed> <out.png> [size]                the planet seen from space
 //   worldmap region  <seed> <out.png> <x> <z> <size> [step] blocks around a point, one pixel per `step` blocks
 //   worldmap spawn   <seed>                                 prints the start position
 //   worldmap census  <seed>                                 share of each biome over the land
@@ -44,7 +45,12 @@ int main(int argc, char** argv) {
     const std::string mode = argv[1];
     const auto seed = uint32_t(std::strtoul(argv[2], nullptr, 10));
     const Terrain t(planet(seed));
-    if (mode == "planet" && argc > 3) drawArea(t, argv[3], 0, 0, Atlas::kSpan / 32, 32);
+    if (mode == "globe" && argc > 3) {
+        const int size = argc > 4 ? std::atoi(argv[4]) : 1024;
+        std::vector<uint8_t> img(size_t(size) * size_t(size) * 4);
+        drawPlanet(t, img, size, size);
+        stbi_write_png(argv[3], size, size, 4, img.data(), size * 4);
+    } else if (mode == "planet" && argc > 3) drawArea(t, argv[3], 0, 0, Atlas::kSpan / 32, 32);
     else if (mode == "region" && argc > 6) {
         const int size = std::atoi(argv[6]), step = argc > 7 ? std::atoi(argv[7]) : 1;
         drawArea(t, argv[3], std::atoi(argv[4]) - size * step / 2, std::atoi(argv[5]) - size * step / 2, size, step);

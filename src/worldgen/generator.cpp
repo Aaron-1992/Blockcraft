@@ -316,7 +316,10 @@ void Generator::hangIslands(Work& w) const {
                 const int top = ifloor(c.islandTop), bottom = ifloor(c.islandBottom);
                 for (int y = bottom; y <= top; ++y) {
                     const int depth = top - y;
+                    const uint32_t h = hash3(w.x0 + x, y, w.z0 + z, seed_ + 7);
                     w.v[at(x, y, z)] = depth == 0 && c.islandWater < 0 ? B.grass : depth < 4 ? B.dirt : w.rock[i].rock(y);
+                    if (y == bottom && h % 173 == 0) w.v[at(x, y, z)] = B.crystal[h >> 8 & 3];   // now and then the root ends in crystal
+                    else if (y == bottom && h % 29 == 0) w.v[at(x, y, z)] = B.rock[Basalt];
                 }
                 for (int y = top + 1; y <= c.islandWater; ++y) w.v[at(x, y, z)] = B.water;
             }

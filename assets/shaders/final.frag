@@ -2,6 +2,7 @@
 #include "common.glsl"
 layout(binding = 0) uniform sampler2D tScene;
 layout(binding = 1) uniform sampler2D tBloom;
+layout(binding = 2) uniform sampler2D tSoft;   // rain, smoke and the lines, drawn after time itself
 uniform float uBloom, uSharpen, uHurt;
 in vec2 vUv;
 out vec4 oColour;
@@ -22,6 +23,8 @@ void main() {
         c = clamp(sharp, min(c, min(min(a, b), min(d, f))), max(c, max(max(a, b), max(d, f))));
     }
     c = mix(c, textureLod(tBloom, uv, 0.0).rgb, uBloom);
+    vec4 soft = textureLod(tSoft, uv, 0.0);
+    c = c * (1.0 - soft.a) + soft.rgb;
     c *= uExposure.x;
     float y = luma(c);
     c = mix(c, vec3(y), 0.35 * smoothstep(0.8, 6.0, y));   // very bright light bleaches

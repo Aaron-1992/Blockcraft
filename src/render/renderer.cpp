@@ -145,6 +145,9 @@ void Renderer::resize(int w, int h) {
     lit_.attach({&scene_});
     waterTarget_.create();
     waterTarget_.attach({&scene_}, &depth_);
+    soft_.make2D(GL_RGBA16F, w, h);
+    softTarget_.create();
+    softTarget_.attach({&soft_}, &depthCopy_);   // rain, smoke and lines live here, never in the temporal history
     const int cw = std::max(w / 2, 1), ch = std::max(h / 2, 1);
     for (int i = 0; i < 2; ++i) {
         history_[i].make2D(GL_RGBA16F, w, h);
@@ -464,9 +467,12 @@ void Renderer::smooth() {
     lightmap_.bind(4);
     taa_.use().set("uKeep", options_.smoothing && !fresh_ ? 0.93f : 0.f);
     gl::drawFullscreen();
+    softTarget_.bind(width_, height_);
+    glClearColor(0.f, 0.f, 0.f, 0.f);
+    glClear(GL_COLOR_BUFFER_BIT);   // the depth copied aside stays: the lines still test against the world
     depth_.bind(14);
-    skyRenderer_.bind();
     specks_.drawSoft(look_);
+    specks_.drawLines(height_);
 }
 
 void Renderer::drawBloom() {
@@ -526,6 +532,7 @@ void Renderer::finish(int w, int h, GLuint target, float hurt) {
     glViewport(0, 0, w, h);
     history_[now_].bind(0);
     bloom_[0].bind(1);
+    soft_.bind(2);
     final_.use().set("uBloom", options_.bloom ? 0.055f : 0.f).set("uSharpen", options_.smoothing ? 0.55f : 0.f).set("uHurt", hurt);
     gl::drawFullscreen();
 }

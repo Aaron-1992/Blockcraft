@@ -63,7 +63,20 @@ void Terrain::Area::collectIslands(int x0, int z0, int x1, int z1) {
             const float angle = rng.range(0.f, kTau);
             i.stream = i.radius > 24.f ? Vec2{std::cos(angle), std::sin(angle)} : Vec2{};
             i.id = rng.next();
-            if (i.y < float(kHeight) - 70.f) islands_.push_back(i);
+            if (i.y >= float(kHeight) - 70.f) continue;
+            islands_.push_back(i);
+            if (i.radius > 34.f && rng.chance(0.5f))   // shards that broke away and stayed nearby
+                for (int k = 0, shards = rng.range(1, 3); k < shards; ++k) {
+                    Island s = i;
+                    s.id = rng.next();
+                    s.radius = rng.range(5.f, 11.f);
+                    const float a = rng.range(0.f, kTau), off = i.radius + s.radius + rng.range(6.f, 30.f);
+                    s.x += std::cos(a) * off;
+                    s.z += std::sin(a) * off;
+                    s.y += rng.range(-26.f, 18.f);
+                    s.stream = {};
+                    if (s.y > 40.f && s.y < float(kHeight) - 70.f) islands_.push_back(s);
+                }
         }
 }
 
@@ -435,10 +448,23 @@ void Terrain::Area::floatingIslands(Column& c, float x, float z) const {
             }
         }
         if (in <= 0.f) continue;
+        const float kindA = hashFloat(mix32(i.id + 21)), kindB = hashFloat(mix32(i.id + 22)), kindC = hashFloat(mix32(i.id + 23));
         const float body = std::sqrt(std::min(in * 2.2f, 1.f));
-        c.islandTop = i.y + 2.f + body * (3.f + 6.f * std::max(0.f, fbm2(x * (1 / 48.f), z * (1 / 48.f), 3, i.id + 1)));
+        c.islandTop = i.y + 2.f + body * (2.f + 9.f * kindA + 6.f * std::max(0.f, fbm2(x * (1 / 48.f), z * (1 / 48.f), 3, i.id + 1)));
+        if (kindB < 0.3f) {   // a pinnacle off to one side: the island grew a tooth
+            const float px = i.x + (kindC - 0.5f) * i.radius, pz = i.z + (hashFloat(mix32(i.id + 24)) - 0.5f) * i.radius;
+            const float pd = std::sqrt((x - px) * (x - px) + (z - pz) * (z - pz)) / std::max(i.radius * 0.22f, 1.f);
+            c.islandTop += (5.f + 10.f * kindA) * std::exp(-pd * pd);
+        }
+        if (kindB > 0.72f && length(i.stream) <= 0.f && c.islandWater < 0) {   // a crater pond with no stream to feed it
+            const float dip = (2.5f + 3.f * kindA) * in * in;
+            c.islandTop -= dip;
+            c.islandWater = ifloor(c.islandTop + dip * 0.55f);
+        }
         const float roots = 0.45f + 1.0f * ridged2(x * (1 / 25.f), z * (1 / 25.f), 2, i.id + 2);
-        c.islandBottom = i.y - 2.f - (i.radius * 0.62f + 8.f) * std::pow(in, 0.8f) * roots;
+        const float underExp = 0.55f + 1.05f * kindC;                    // blunt bowl here, sharp cone there
+        const float underLen = i.radius * (0.38f + 0.55f * kindB) + 8.f;
+        c.islandBottom = i.y - 2.f - underLen * std::pow(in, underExp) * roots;
         if (c.islandWater >= 0) c.islandTop = std::min(c.islandTop, float(c.islandWater) - 0.5f);
         else if (length(i.stream) > 0.f) c.islandTop = std::max(c.islandTop, float(ifloor(i.y) + 2) + 0.1f);   // banks above the stream
         return;

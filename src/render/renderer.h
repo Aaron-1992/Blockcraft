@@ -120,8 +120,8 @@ private:
     SkyState sky_;
 
     gl::Shader solid_, fading_, canopy_, cutout_, shadowSolid_, shadowCutout_, clouds_, mist_, light_, water_, taa_, bloomDown_, bloomUp_, final_;
-    gl::Texture depth_, depthCopy_, colour_, normal_, material_, lightmap_, scene_, sceneCopy_, history_[2], cloud_[2], volume_, shadow_, bloom_[6], noise_, land_;
-    gl::Target geometry_, lit_, waterTarget_, historyTarget_[2], cloudTarget_[2], volumeTarget_, shadowTarget_[kShadowLayers], bloomTarget_[6];
+    gl::Texture depth_, depthCopy_, colour_, normal_, material_, lightmap_, scene_, sceneCopy_, history_[2], cloud_[2], volume_, shadow_, bloom_[6], noise_, land_, soft_;
+    gl::Target geometry_, lit_, waterTarget_, historyTarget_[2], cloudTarget_[2], volumeTarget_, shadowTarget_[kShadowLayers], bloomTarget_[6], softTarget_;
     gl::Buffer meter_[3];          // brightness of the last three frames
     std::vector<Vec4> meterValues_;
     int metered_ = 0;
